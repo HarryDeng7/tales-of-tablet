@@ -11,7 +11,7 @@
     const angle = rot == null ? 0 : rot;
     const alpha = opacity == null ? 1 : opacity;
     const curve = (radius * 0.22).toFixed(2);
-    return `<path d="M0 ${-radius} Q ${curve} ${-curve} ${radius} 0 Q ${curve} ${curve} 0 ${radius} Q -${curve} ${curve} -${radius} 0 Q -${curve} -${curve} 0 ${-radius} Z" fill="${fill}" opacity="${alpha}" transform="translate(${x} ${y}) rotate(${angle})"/>`;
+    return `<path class="art-sparkle" d="M0 ${-radius} Q ${curve} ${-curve} ${radius} 0 Q ${curve} ${curve} 0 ${radius} Q -${curve} ${curve} -${radius} 0 Q -${curve} -${curve} 0 ${-radius} Z" fill="${fill}" opacity="${alpha}" transform="translate(${x} ${y}) rotate(${angle})"/>`;
   }
 
   function starField(count, seed, width, height, options) {
@@ -37,7 +37,7 @@
         output += `<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="${color}" opacity="${(0.4 + rand() * 0.55).toFixed(2)}"/>`;
       }
     }
-    return `<g>${output}</g>`;
+    return `<g class="art-stars">${output}</g>`;
   }
 
   function fiveStar(cx, cy, radius, fill, stroke, strokeWidth) {
@@ -59,7 +59,7 @@
     const s = scale == null ? 1 : scale;
     const alpha = opacity == null ? 1 : opacity;
     const color = fill || "#FFFDF4";
-    return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${alpha}">
+    return `<g class="art-cloud" style="--cloud-delay:${(-((Math.abs(x) % 19) / 7)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})" opacity="${alpha}">
       <path d="M-82 30 C-100 30 -112 17 -109 1 C-106 -14 -93 -23 -79 -20 C-78 -42 -60 -59 -39 -59 C-24 -59 -11 -51 -6 -37 C2 -49 15 -56 30 -56 C53 -56 71 -40 71 -18 C89 -18 103 -5 103 11 C103 26 90 36 75 36 L-82 36 Z" fill="${color}" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
     </g>`;
   }
@@ -119,10 +119,12 @@
       options || {}
     );
 
-    const raisedArm = `<path d="M36 -145 C63 -152 79 -171 82 -197" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round"/>
+    const raisedArm = `<g class="johnny-wave-arm">
+      <path d="M36 -145 C63 -152 79 -171 82 -197" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round"/>
       <path d="M36 -145 C63 -152 79 -171 82 -197" fill="none" stroke="${o.body}" stroke-width="21" stroke-linecap="round"/>
       <circle cx="84" cy="-205" r="14" fill="${o.skin}" stroke="${INK}" stroke-width="5"/>
-      <path d="M85 -214 L86 -220 M94 -208 L100 -211 M77 -211 L71 -214" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+      <path d="M85 -214 L86 -220 M94 -208 L100 -211 M77 -211 L71 -214" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    </g>`;
 
     const restingArm = `<path d="M-44 -145 C-68 -132 -73 -111 -65 -91" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round"/>
       <path d="M-44 -145 C-68 -132 -73 -111 -65 -91" fill="none" stroke="${o.body}" stroke-width="21" stroke-linecap="round"/>
@@ -140,7 +142,7 @@
         <rect x="-40" y="-149" width="80" height="22" rx="11" fill="#D9F5FB" fill-opacity=".5" stroke="#E8FBFF" stroke-width="4"/>`
       : "";
 
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character art-johnny" style="--float-delay:${(-((Math.abs(x) % 13) / 5)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="8" rx="62" ry="11" fill="#132238" opacity=".17"/>
       <g stroke="${INK}" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
         <path d="M-28 -78 L-32 -25" fill="none" stroke="${INK}" stroke-width="33"/>
@@ -182,11 +184,13 @@
         <path d="M1 -108 C11 -121 28 -127 42 -123" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".75"/>
         <rect x="3" y="-53" width="58" height="15" rx="7" fill="#D9F5FB" fill-opacity=".55" stroke="#E8FBFF" stroke-width="3"/>`
       : "";
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character art-comet" style="--float-delay:${(-((Math.abs(x) % 14) / 5.5)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="4" cy="4" rx="58" ry="9" fill="#132238" opacity=".16"/>
       <g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M39 -53 C78 -76 95 -52 76 -29 C100 -18 88 11 57 4" fill="none" stroke="${INK}" stroke-width="25" stroke-linecap="round"/>
-        <path d="M39 -53 C78 -76 95 -52 76 -29 C100 -18 88 11 57 4" fill="none" stroke="${o.fur}" stroke-width="16" stroke-linecap="round"/>
+        <g class="comet-tail">
+          <path d="M-39 -53 C-78 -76 -95 -52 -76 -29 C-100 -18 -88 11 -57 4" fill="none" stroke="${INK}" stroke-width="25" stroke-linecap="round"/>
+          <path d="M-39 -53 C-78 -76 -95 -52 -76 -29 C-100 -18 -88 11 -57 4" fill="none" stroke="${o.fur}" stroke-width="16" stroke-linecap="round"/>
+        </g>
         <rect x="-34" y="-37" width="20" height="35" rx="9" fill="${o.fur}"/>
         <rect x="4" y="-37" width="20" height="35" rx="9" fill="${o.fur}"/>
         <path d="M-33 -11h18M5 -11h18" fill="none" stroke="${o.ear}" stroke-width="4" stroke-linecap="round"/>
@@ -211,7 +215,7 @@
   function telescope(x, y, scale, rotation) {
     const s = scale == null ? 1 : scale;
     const rot = rotation == null ? -18 : rotation;
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-telescope" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="3" rx="53" ry="8" fill="#132238" opacity=".16"/>
       <g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
         <path d="M0 -90 L-43 0 M0 -90 L42 0 M0 -90 L3 0" fill="none" stroke-width="8"/>
@@ -273,7 +277,7 @@
       { coat: "#4CC9B0", tights: "#413B73", skin: "#F0C29D", hair: "#4D355F", shoe: "#FFC83D" },
       options || {}
     );
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character" style="--float-delay:${(-((Math.abs(x) % 12) / 4.5)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="7" rx="55" ry="10" fill="#111B3D" opacity=".22"/>
       <g stroke="${INK}" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
         <path d="M-26 -65 L-31 -20" fill="none" stroke="${o.tights}" stroke-width="24" stroke-linecap="round"/>
@@ -324,7 +328,7 @@
         ${sparkle(-75, -92, 8, "#FFE170", 20, 0.8)}
         ${sparkle(70, -24, 6, "#FFF4C2", -15, 0.75)}`
       : "";
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character" style="--float-delay:${(-((Math.abs(x) % 10) / 4)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       ${glow}
       <ellipse cx="0" cy="3" rx="45" ry="8" fill="#111B3D" opacity=".15"/>
       <g stroke="${INK}" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
@@ -339,7 +343,7 @@
   function mochiCat(x, y, scale, options) {
     const s = scale == null ? 1 : scale;
     const o = Object.assign({ fur: "#9B87C3", belly: "#DCD2ED" }, options || {});
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character" style="--float-delay:${(-((Math.abs(x) % 11) / 4)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="3" rx="38" ry="7" fill="#111B3D" opacity=".17"/>
       <g stroke="${INK}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
         <path d="M28 -27 C60 -36 66 -8 45 -4 C70 4 53 22 36 10" fill="none" stroke-width="15" stroke-linecap="round" stroke="${o.fur}"/>
@@ -361,7 +365,7 @@
   function mouseFriend(x, y, scale, options) {
     const s = scale == null ? 1 : scale;
     const o = Object.assign({ fur: "#B8A7C9", dress: "#FFC83D" }, options || {});
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character" style="--float-delay:${(-((Math.abs(x) % 9) / 4)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="3" rx="30" ry="6" fill="#1E2B20" opacity=".16"/>
       <g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
         <path d="M24 -18 C52 -24 54 2 37 6" fill="none" stroke="${o.fur}" stroke-width="5" stroke-linecap="round"/>
@@ -385,7 +389,7 @@
   function duckFriend(x, y, scale, options) {
     const s = scale == null ? 1 : scale;
     const o = Object.assign({ body: "#FFF7E7", wing: "#FFD85E" }, options || {});
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character" style="--float-delay:${(-((Math.abs(x) % 8) / 4)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="3" rx="32" ry="6" fill="#1E2B20" opacity=".16"/>
       <g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
         <path d="M-18 -8v9M16 -8v9" stroke="#FF8A3D" stroke-width="5"/>
@@ -409,7 +413,7 @@
       { green: "#79BD8B", belly: "#FFF0BF", sock: "#FFF7E7", accent: "#FF6B57", wing: "#FFD85E" },
       options || {}
     );
-    return `<g transform="translate(${x} ${y}) scale(${s})">
+    return `<g class="art-character art-dragon" style="--float-delay:${(-((Math.abs(x) % 15) / 5)).toFixed(2)}s" transform="translate(${x} ${y}) scale(${s})">
       <ellipse cx="0" cy="6" rx="124" ry="17" fill="#1F3923" opacity=".16"/>
       <g stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
         <path d="M69 -74 C130 -58 148 -111 121 -146 C160 -158 163 -116 139 -98" fill="none" stroke="${INK}" stroke-width="37" stroke-linecap="round"/>

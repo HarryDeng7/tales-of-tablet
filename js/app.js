@@ -19,11 +19,17 @@
     soundToggle: document.getElementById("soundToggle"),
     bookPage: document.getElementById("bookPage"),
     pageArt: document.getElementById("pageArt"),
+    pageArtFrame: document.getElementById("pageArtFrame"),
     hotspots: document.getElementById("hotspots"),
     pageKicker: document.getElementById("pageKicker"),
     pageCountChip: document.getElementById("pageCountChip"),
     pageTitle: document.getElementById("pageTitle"),
     pageText: document.getElementById("pageText"),
+    pageActivity: document.getElementById("pageActivity"),
+    activityCount: document.getElementById("activityCount"),
+    activityChips: document.getElementById("activityChips"),
+    activityHintBtn: document.getElementById("activityHintBtn"),
+    activityState: document.getElementById("activityState"),
     endStamp: document.getElementById("endStamp"),
     prevBtn: document.getElementById("prevBtn"),
     nextBtn: document.getElementById("nextBtn"),
@@ -31,7 +37,6 @@
     pageDots: document.getElementById("pageDots"),
     progressFill: document.getElementById("progressFill"),
     foundLine: document.getElementById("foundLine"),
-    artHint: document.getElementById("artHint"),
     yourRocketNote: document.getElementById("yourRocketNote"),
     yourRocketLabel: document.getElementById("yourRocketLabel"),
     editRocketBtn: document.getElementById("editRocketBtn"),
@@ -44,6 +49,7 @@
     tinyKicker: document.getElementById("tinyKicker"),
     tinyTitle: document.getElementById("tinyTitle"),
     tinyText: document.getElementById("tinyText"),
+    tinyProgress: document.getElementById("tinyProgress"),
     fxLayer: document.getElementById("fxLayer"),
     liveRegion: document.getElementById("liveRegion")
   };
@@ -61,6 +67,7 @@
   let speechToken = 0;
   let turnTimer = null;
   let swipeStart = null;
+  let hintTimer = null;
   const canSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
   function escapeHtml(value) {
@@ -253,6 +260,31 @@
     return Boolean(record && record[pageIndex + ":" + hotspotIndex]);
   }
 
+  function pageFoundCount(pageIndex) {
+    if (!currentBook) return 0;
+    const page = currentBook.pages[pageIndex];
+    if (!page) return 0;
+    return page.hotspots.reduce(function (count, hotspot, hotspotIndex) {
+      return count + (spotFound(pageIndex, hotspotIndex) ? 1 : 0);
+    }, 0);
+  }
+
+  function pageActivityComplete(pageIndex) {
+    if (!currentBook) return false;
+    const page = currentBook.pages[pageIndex];
+    if (!page || !page.hotspots.length) return true;
+    return pageFoundCount(pageIndex) === page.hotspots.length;
+  }
+
+  function canNavigateToPage(targetIndex) {
+    if (!currentBook) return false;
+    if (targetIndex <= currentPage) return true;
+    for (let index = currentPage; index < targetIndex; index += 1) {
+      if (!pageActivityComplete(index)) return false;
+    }
+    return true;
+  }
+
   function markSpotFound(pageIndex, hotspotIndex) {
     if (!currentBook) return;
     if (!found[currentBook.id]) found[currentBook.id] = {};
@@ -354,6 +386,7 @@
     if (!currentBook) return;
     const closedBookId = currentBook.id;
     stopSpeech();
+    clearHint();
     closeTiny({ restoreFocus: false, silent: true });
 
     els.readerView.hidden = true;
@@ -385,10 +418,10 @@
     return '<button class="' + classes.join(" ") + '" type="button"' +
       ' style="--x:' + hotspot.x + "%;--y:" + hotspot.y + "%;--spot:" + (hotspot.accent || currentBook.accent) + '"' +
       ' data-index="' + hotspotIndex + '"' +
+      ' title="' + escapeHtml(label) + '"' +
       ' aria-haspopup="dialog"' +
       ' aria-label="' + escapeHtml(fmt("openTinyAria", { label: label })) + '">' +
-        '<svg class="icon" aria-hidden="true"><use href="' + (alreadyFound ? "#icon-check" : "#icon-sparkles") + '"></use></svg>' +
-        '<span class="hotspot-label">' + escapeHtml(label) + "</span>" +
+        '<span class="hotspot-label" aria-hidden="true">' + escapeHtml(label) + "</span>" +
       "</button>";
   }
 
@@ -399,11 +432,15 @@
 
     stopSpeech();
     closeTiny({ restoreFocus: false, silent: true });
+    clearHint();
     currentPage = index;
 
     const pageTitle = pageField(currentBook, index, "title");
     els.pageArt.innerHTML = page.art;
     if (window.StoryCreator) window.StoryCreator.decorateSlots(els.pageArt);
+    els.pageArt.classList.remove("scene-enter");
+    void els.pageArt.offsetWidth;
+    els.pageArt.classList.add("scene-enter");
     els.pageKicker.textContent = pageField(currentBook, index, "kicker");
     els.pageCountChip.textContent = index + 1 + " / " + currentBook.pages.length;
     els.pageTitle.textContent = pageTitle;
@@ -423,7 +460,10 @@
 
     els.pageDots.innerHTML = currentBook.pages.map(function (dotPage, dotIndex) {
       const dotTitle = pageField(currentBook, dotIndex, "title");
-      return '<button class="page-dot' + (dotIndex === index ? " is-current" : "") + '" type="button"' +
+      const dotClasses = ["page-dot"];
+      if (pageActivityComplete(dotIndex)) dotClasses.push("is-complete");
+      if (dotIndex === index) dotClasses.push("is-current");
+      return '<button class="' + dotClasses.join(" ") + '" type="button"' +
         ' data-page="' + dotIndex + '"' +
         (dotIndex === index ? ' aria-current="page"' : "") +
         ' aria-label="' + escapeHtml(fmt("pageDotAria", { number: dotIndex + 1, title: dotTitle })) + '"></button>';
@@ -432,11 +472,14 @@
     els.pageDots.querySelectorAll(".page-dot").forEach(function (dot) {
       dot.addEventListener("click", function () {
         const pageIndex = Number(dot.getAttribute("data-page"));
-        if (pageIndex !== currentPage) {
-          renderPage(pageIndex, pageIndex > currentPage ? "next" : "prev");
-          playSound("page");
-          resetReaderScroll();
+        if (pageIndex === currentPage) return;
+        if (!canNavigateToPage(pageIndex)) {
+          nudgeActivity();
+          return;
         }
+        renderPage(pageIndex, pageIndex > currentPage ? "next" : "prev");
+        playSound("page");
+        resetReaderScroll();
       });
     });
 
@@ -449,8 +492,8 @@
     if (nextIcon) nextIcon.setAttribute("href", isLast ? "#icon-star" : "#icon-arrow-right");
 
     els.progressFill.style.width = ((index + 1) / currentBook.pages.length) * 100 + "%";
+    renderActivity(page, index);
     updateFoundUI();
-    updatePageHint();
     updateRocketNote();
 
     if (direction !== "none") {
@@ -486,17 +529,114 @@
       : fmt("foundCount", { count: count, total: total });
   }
 
-  function updatePageHint() {
+  function renderActivity(page, pageIndex) {
+    if (!els.activityChips || !currentBook || !page) return;
+    els.activityChips.innerHTML = page.hotspots.map(function (hotspot, hotspotIndex) {
+      const label = hotspotField(currentBook, pageIndex, hotspotIndex, "label");
+      const accent = hotspot.accent || currentBook.accent;
+      const isFound = spotFound(pageIndex, hotspotIndex);
+      return '<span class="activity-chip' + (isFound ? " is-found" : "") + '" data-chip-index="' + hotspotIndex + '">' +
+        '<span class="activity-doodle" aria-hidden="true">' + window.StoryArt.doodle(hotspot.doodle, accent) + "</span>" +
+        "<span>" + escapeHtml(label) + "</span>" +
+        '<span class="activity-check" aria-hidden="true"><svg class="icon"><use href="#icon-check"></use></svg></span>' +
+      "</span>";
+    }).join("");
+    els.pageActivity.classList.remove("needs-attention");
+    updateActivityUI(false);
+  }
+
+  function updateActivityUI(celebrate) {
+    if (!currentBook || !els.pageActivity) return;
+    const page = currentBook.pages[currentPage];
+    if (!page) return;
+    const total = page.hotspots.length;
+    const foundCount = pageFoundCount(currentPage);
+    const complete = total > 0 && foundCount === total;
+
+    els.activityCount.textContent = foundCount + " / " + total;
+    els.activityChips.querySelectorAll(".activity-chip").forEach(function (chip, index) {
+      chip.classList.toggle("is-found", spotFound(currentPage, index));
+    });
+    els.pageActivity.classList.toggle("is-complete", complete);
+    if (els.activityHintBtn) els.activityHintBtn.disabled = complete;
+    if (!hintTimer) {
+      els.activityState.textContent = complete ? tr("activityCompleteState") : tr("activityWaitingState");
+    }
+    if (els.nextBtn) {
+      els.nextBtn.classList.toggle("is-waiting", !complete);
+      els.nextBtn.title = complete ? "" : tr("activityLocked");
+    }
+    els.pageDots.querySelectorAll(".page-dot").forEach(function (dot, index) {
+      dot.classList.toggle("is-complete", pageActivityComplete(index));
+    });
+
+    if (celebrate && complete) {
+      const rect = els.pageActivity.getBoundingClientRect();
+      burst(rect.left + rect.width / 2, rect.top + 18, ["#25BFA6", "#FFC83D", "#FF6B57", "#FFF7E7"], 20);
+      announce(tr("activityCompleteAnnounce"));
+    }
+  }
+
+  function clearHint() {
+    if (hintTimer) {
+      window.clearTimeout(hintTimer);
+      hintTimer = null;
+    }
+    if (!els.hotspots) return;
+    els.hotspots.querySelectorAll(".hotspot.is-hinting").forEach(function (hotspot) {
+      hotspot.classList.remove("is-hinting");
+    });
+    if (els.activityHintBtn) els.activityHintBtn.classList.remove("is-active");
+  }
+
+  function showHint() {
     if (!currentBook) return;
     const page = currentBook.pages[currentPage];
-    const label = els.artHint.querySelector("span");
-    if (!page || !label) return;
-    const foundOnPage = page.hotspots.filter(function (hotspot, hotspotIndex) {
-      return spotFound(currentPage, hotspotIndex);
-    }).length;
-    label.textContent = foundOnPage === page.hotspots.length
-      ? tr("pageAllFound")
-      : tr("pageHint");
+    if (!page) return;
+    const targetIndex = page.hotspots.findIndex(function (hotspot, hotspotIndex) {
+      return !spotFound(currentPage, hotspotIndex);
+    });
+    if (targetIndex < 0) {
+      updateActivityUI(false);
+      return;
+    }
+    clearHint();
+    const target = els.hotspots.querySelector('[data-index="' + targetIndex + '"]');
+    if (!target) return;
+    target.classList.add("is-hinting");
+    if (els.activityHintBtn) els.activityHintBtn.classList.add("is-active");
+    if (window.innerWidth <= 900 || window.innerHeight < 620) {
+      const rect = els.pageArtFrame.getBoundingClientRect();
+      if (rect.top < 70 || rect.bottom > window.innerHeight - 70) {
+        els.pageArtFrame.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+      }
+    }
+    const label = hotspotField(currentBook, currentPage, targetIndex, "label");
+    els.activityState.textContent = fmt("activityHintState", { label: label });
+    announce(fmt("activityHintAnnounce", { label: label }));
+    playSound("pop");
+    hintTimer = window.setTimeout(function () {
+      hintTimer = null;
+      clearHint();
+      updateActivityUI(false);
+    }, 2800);
+  }
+
+  function nudgeActivity() {
+    if (!currentBook || !els.pageActivity) return;
+    els.pageActivity.classList.remove("needs-attention");
+    void els.pageActivity.offsetWidth;
+    els.pageActivity.classList.add("needs-attention");
+    const message = tr("activityLocked");
+    els.activityState.textContent = message;
+    announce(message);
+    showToast(message);
+    playSound("pop");
+    window.setTimeout(function () {
+      if (!currentBook) return;
+      els.pageActivity.classList.remove("needs-attention");
+      if (!hintTimer) updateActivityUI(false);
+    }, 1200);
   }
 
   function updateRocketNote() {
@@ -543,6 +683,10 @@
 
   function nextPage() {
     if (!currentBook) return;
+    if (!pageActivityComplete(currentPage)) {
+      nudgeActivity();
+      return;
+    }
     if (currentPage >= currentBook.pages.length - 1) {
       finishBook();
       return;
@@ -561,6 +705,10 @@
 
   function finishBook() {
     if (!currentBook) return;
+    if (!pageActivityComplete(currentPage)) {
+      nudgeActivity();
+      return;
+    }
     const book = currentBook;
     const count = bookFoundCount(book);
     const total = totalSpots(book);
@@ -581,28 +729,34 @@
   function openTiny(hotspot, trigger, pageIndex, hotspotIndex) {
     if (!currentBook || !hotspot) return;
     stopSpeech();
+    clearHint();
     const wasFound = spotFound(pageIndex, hotspotIndex);
     if (!wasFound) {
       markSpotFound(pageIndex, hotspotIndex);
       updateFoundUI();
-      updatePageHint();
-      const use = trigger.querySelector("use");
-      if (use) use.setAttribute("href", "#icon-check");
       trigger.classList.add("is-found");
-      playSound("found");
-    } else {
-      playSound("pop");
     }
+    const pageCompleteNow = pageActivityComplete(pageIndex);
+    updateActivityUI(!wasFound && pageCompleteNow);
+    playSound(!wasFound ? (pageCompleteNow ? "finish" : "found") : "pop");
 
     const accent = hotspot.accent || currentBook.accent;
     const spotLabel = hotspotField(currentBook, pageIndex, hotspotIndex, "label");
     const spotTitle = hotspotField(currentBook, pageIndex, hotspotIndex, "title");
     const spotText = hotspotField(currentBook, pageIndex, hotspotIndex, "text");
+    const page = currentBook.pages[pageIndex];
+    const total = page.hotspots.length;
+    const foundCount = pageFoundCount(pageIndex);
+    const completeNow = foundCount === total;
     els.tinyDoodle.innerHTML = window.StoryArt.doodle(hotspot.doodle, accent);
     els.tinyPage.style.setProperty("--tiny-accent", accent);
     els.tinyKicker.textContent = fmt("tinyKicker", { label: spotLabel });
     els.tinyTitle.textContent = spotTitle;
     els.tinyText.textContent = spotText;
+    els.tinyProgress.textContent = completeNow
+      ? fmt("tinyProgressComplete", { total: total })
+      : fmt("tinyProgress", { found: foundCount, total: total });
+    els.tinyProgress.classList.toggle("is-complete", completeNow);
 
     activeTinyTrigger = trigger;
     activeTinyIndex = hotspotIndex;
@@ -1019,6 +1173,7 @@
       if (currentPage >= currentBook.pages.length - 1) finishBook();
       else nextPage();
     });
+    els.activityHintBtn.addEventListener("click", showHint);
     els.tinyBackdrop.addEventListener("click", function () {
       closeTiny();
     });

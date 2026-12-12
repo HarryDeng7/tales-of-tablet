@@ -170,6 +170,63 @@
     return chars.length > 14 ? chars.slice(0, 13).join("") + "…" : chars.join("");
   }
 
+  let nameMeasureContext = null;
+
+  function rocketNameWidth(text, size) {
+    if (!nameMeasureContext) {
+      const canvas = document.createElement("canvas");
+      nameMeasureContext = canvas.getContext("2d");
+    }
+    if (!nameMeasureContext) return Array.from(text).length * size * 0.58;
+    nameMeasureContext.font = "900 " + size + 'px "Trebuchet MS", "Microsoft YaHei", sans-serif';
+    return nameMeasureContext.measureText(text).width;
+  }
+
+  function rocketNameLayout(name) {
+    const text = visibleRocketName(name);
+    const chars = Array.from(text);
+    const maxWidth = 86;
+
+    function fitSize(lines, startSize) {
+      let size = startSize;
+      while (size > 9 && lines.some(function (line) { return rocketNameWidth(line, size) > maxWidth; })) {
+        size -= 0.5;
+      }
+      return size;
+    }
+
+    const oneLineSize = fitSize([text], 18);
+    if (oneLineSize >= 11.8 || chars.length <= 5) {
+      return { lines: [text], size: oneLineSize };
+    }
+
+    const middle = Math.ceil(chars.length / 2);
+    let splitAt = middle;
+    for (let offset = 0; offset <= 3; offset += 1) {
+      if (chars[middle + offset] === " ") {
+        splitAt = middle + offset;
+        break;
+      }
+      if (chars[middle - offset] === " ") {
+        splitAt = middle - offset;
+        break;
+      }
+    }
+    let first = chars.slice(0, splitAt).join("").trim();
+    let second = chars.slice(splitAt).join("").trim();
+    if (!first || !second) {
+      splitAt = middle;
+      first = chars.slice(0, splitAt).join("").trim();
+      second = chars.slice(splitAt).join("").trim();
+    }
+    if (!first || !second) {
+      return { lines: [text], size: 11 };
+    }
+
+    const lines = [first, second];
+    return { lines: lines, size: fitSize(lines, 14.5) };
+  }
+
   function stickerArt(kind) {
     if (kind === "star") {
       return ART.fiveStar(31, -114, 10, "#FFD85E", INK, 3);
@@ -191,8 +248,19 @@
   function rocketArt(design, options) {
     const face = Boolean(options && options.face);
     const flame = options && options.flame !== false;
-    const name = visibleRocketName(design.name);
-    const fontSize = Math.max(5.5, Math.min(9.2, 74 / Math.max(4, Array.from(name).length))).toFixed(1);
+    const nameLayout = rocketNameLayout(design.name);
+    const twoLineName = nameLayout.lines.length > 1;
+    const plateY = twoLineName ? -91 : -86;
+    const plateHeight = twoLineName ? 43 : 31;
+    const lineYs = twoLineName ? [-72, -56] : [-65];
+    const fontSize = nameLayout.size.toFixed(1);
+    const nameMarkup = `<g class="rocket-nameplate">
+      <rect x="-49" y="${plateY}" width="98" height="${plateHeight}" rx="${twoLineName ? 12 : 10}" fill="#FFFDF4" stroke="${INK}" stroke-width="3"/>
+      <path d="M-38 ${plateY + 6} H38" fill="none" stroke="${design.fin}" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+      ${nameLayout.lines.map(function (line, index) {
+        return '<text x="0" y="' + lineYs[index] + '" text-anchor="middle" font-family="\'Trebuchet MS\', \'Microsoft YaHei\', sans-serif" font-size="' + fontSize + '" font-weight="900" fill="' + INK + '" stroke="none" style="letter-spacing:0">' + escapeHtml(line) + "</text>";
+      }).join("")}
+    </g>`;
     const flameMarkup = flame
       ? `<g class="rocket-flame">
           <path d="M-27 -14 C-20 31 0 72 0 72 C0 72 20 31 27 -14Z" fill="#FF9A3D" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
@@ -215,8 +283,7 @@
         <circle cx="0" cy="-164" r="34" fill="#E9FBFF"/>
         ${faceMarkup}
         ${stickerArt(design.sticker)}
-        <rect x="-38" y="-72" width="76" height="22" rx="10" fill="#FFFDF4" stroke="${INK}" stroke-width="3"/>
-        <text x="0" y="-56" text-anchor="middle" font-family="'Trebuchet MS', 'Microsoft YaHei', sans-serif" font-size="${fontSize}" font-weight="900" fill="${INK}">${escapeHtml(name)}</text>
+        ${nameMarkup}
         <rect x="-34" y="-22" width="68" height="19" rx="7" fill="#3E4A62"/>
       </g>
     </g>`;
