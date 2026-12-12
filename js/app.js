@@ -3,8 +3,23 @@
 
   const books = Array.isArray(window.STORY_BOOKS) ? window.STORY_BOOKS : [];
   const FOUND_KEY = "story-rocket-found-v1";
+  const PROJECT_KEY = "story-rocket-page-projects-v1";
   const SOUND_KEY = "story-rocket-sound-v1";
   const LANG_KEY = "story-rocket-lang-v1";
+  const PATCH_COLORS = [
+    { value: "#FF6B57", key: "colorCoral" },
+    { value: "#FF8A3D", key: "colorTangerine" },
+    { value: "#25BFA6", key: "colorMint" },
+    { value: "#4B7BFF", key: "colorSky" },
+    { value: "#FF8FB1", key: "colorBubblegum" },
+    { value: "#9C8BE0", key: "colorGrape" }
+  ];
+  const PATCH_PATTERNS = [
+    { id: "stars", key: "patternStars" },
+    { id: "stripes", key: "patternStripes" },
+    { id: "dots", key: "patternDots" },
+    { id: "waves", key: "patternWaves" }
+  ];
   const I18N = window.STORY_I18N || { ui: { en: {}, zh: {} }, booksZh: {} };
 
   const els = {
@@ -26,10 +41,25 @@
     pageTitle: document.getElementById("pageTitle"),
     pageText: document.getElementById("pageText"),
     pageActivity: document.getElementById("pageActivity"),
+    makeTab: document.getElementById("makeTab"),
+    findTab: document.getElementById("findTab"),
+    makePane: document.getElementById("makePane"),
+    findPane: document.getElementById("findPane"),
     activityCount: document.getElementById("activityCount"),
     activityChips: document.getElementById("activityChips"),
     activityHintBtn: document.getElementById("activityHintBtn"),
     activityState: document.getElementById("activityState"),
+    makerSavedTag: document.getElementById("makerSavedTag"),
+    makerPatch: document.getElementById("makerPatch"),
+    makerFace: document.getElementById("makerFace"),
+    makerIcon: document.getElementById("makerIcon"),
+    makerPreviewName: document.getElementById("makerPreviewName"),
+    makerIconOptions: document.getElementById("makerIconOptions"),
+    makerColorOptions: document.getElementById("makerColorOptions"),
+    makerPatternOptions: document.getElementById("makerPatternOptions"),
+    makerNameInput: document.getElementById("makerNameInput"),
+    makerSaveBtn: document.getElementById("makerSaveBtn"),
+    makerState: document.getElementById("makerState"),
     endStamp: document.getElementById("endStamp"),
     prevBtn: document.getElementById("prevBtn"),
     nextBtn: document.getElementById("nextBtn"),
@@ -55,8 +85,12 @@
   };
 
   let found = loadFound();
+  let projects = loadProjects();
   let soundEnabled = loadSound();
   let lang = loadLanguage();
+  let studioDraft = null;
+  let studioSaved = null;
+  let studioDirty = false;
   let currentBook = null;
   let currentPage = 0;
   let isTinyOpen = false;
@@ -101,6 +135,67 @@
     } catch (error) {
       /* Keep the story working without persistence. */
     }
+  }
+
+  function loadProjects() {
+    try {
+      const raw = window.localStorage.getItem(PROJECT_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch (error) {
+      /* Private browsing can make local storage unavailable. */
+    }
+    return {};
+  }
+
+  function saveProjects() {
+    try {
+      window.localStorage.setItem(PROJECT_KEY, JSON.stringify(projects));
+    } catch (error) {
+      /* Keep page patches available for this visit. */
+    }
+  }
+
+  function cleanPatchName(value, fallback) {
+    const text = String(value || "").replace(/\s+/g, " ").trim();
+    const source = text || String(fallback || "").trim();
+    return Array.from(source).slice(0, 24).join("");
+  }
+
+  function normalizeProject(raw, fallbackTitle) {
+    const project = raw && typeof raw === "object" ? raw : {};
+    const color = PATCH_COLORS.some(function (item) {
+      return item.value.toLowerCase() === String(project.color || "").toLowerCase();
+    }) ? project.color : PATCH_COLORS[0].value;
+    const pattern = PATCH_PATTERNS.some(function (item) {
+      return item.id === project.pattern;
+    }) ? project.pattern : PATCH_PATTERNS[0].id;
+    return {
+      icon: Math.max(0, Math.min(2, Number(project.icon) || 0)),
+      color: color,
+      pattern: pattern,
+      name: cleanPatchName(project.name, fallbackTitle || tr("studioUntitled"))
+    };
+  }
+
+  function pageProject(bookId, pageIndex) {
+    const bookProjects = projects[bookId];
+    if (!bookProjects) return null;
+    return bookProjects[String(pageIndex)] || null;
+  }
+
+  function pageProjectComplete(pageIndex) {
+    if (!currentBook) return false;
+    return Boolean(pageProject(currentBook.id, pageIndex));
+  }
+
+  function savePageProject(pageIndex, project) {
+    if (!currentBook) return;
+    if (!projects[currentBook.id]) projects[currentBook.id] = {};
+    projects[currentBook.id][String(pageIndex)] = project;
+    saveProjects();
   }
 
   function loadSound() {
@@ -254,6 +349,14 @@
     return count;
   }
 
+  function bookProjectCount(book) {
+    const record = projects[book.id];
+    if (!record) return 0;
+    return book.pages.reduce(function (count, page, pageIndex) {
+      return count + (record[String(pageIndex)] ? 1 : 0);
+    }, 0);
+  }
+
   function spotFound(pageIndex, hotspotIndex) {
     if (!currentBook) return false;
     const record = found[currentBook.id];
@@ -280,7 +383,7 @@
     if (!currentBook) return false;
     if (targetIndex <= currentPage) return true;
     for (let index = currentPage; index < targetIndex; index += 1) {
-      if (!pageActivityComplete(index)) return false;
+      if (!pageProjectComplete(index)) return false;
     }
     return true;
   }
@@ -461,7 +564,7 @@
     els.pageDots.innerHTML = currentBook.pages.map(function (dotPage, dotIndex) {
       const dotTitle = pageField(currentBook, dotIndex, "title");
       const dotClasses = ["page-dot"];
-      if (pageActivityComplete(dotIndex)) dotClasses.push("is-complete");
+      if (pageProjectComplete(dotIndex)) dotClasses.push("is-complete");
       if (dotIndex === index) dotClasses.push("is-current");
       return '<button class="' + dotClasses.join(" ") + '" type="button"' +
         ' data-page="' + dotIndex + '"' +
@@ -493,6 +596,9 @@
 
     els.progressFill.style.width = ((index + 1) / currentBook.pages.length) * 100 + "%";
     renderActivity(page, index);
+    renderStudio(page, index);
+    setActivityTab("make", false);
+    updateStudioGate();
     updateFoundUI();
     updateRocketNote();
 
@@ -557,24 +663,220 @@
     els.activityChips.querySelectorAll(".activity-chip").forEach(function (chip, index) {
       chip.classList.toggle("is-found", spotFound(currentPage, index));
     });
-    els.pageActivity.classList.toggle("is-complete", complete);
+    els.findPane.classList.toggle("is-complete", complete);
     if (els.activityHintBtn) els.activityHintBtn.disabled = complete;
     if (!hintTimer) {
-      els.activityState.textContent = complete ? tr("activityCompleteState") : tr("activityWaitingState");
+      els.activityState.textContent = complete ? tr("findCompleteState") : tr("findWaitingState");
     }
-    if (els.nextBtn) {
-      els.nextBtn.classList.toggle("is-waiting", !complete);
-      els.nextBtn.title = complete ? "" : tr("activityLocked");
-    }
-    els.pageDots.querySelectorAll(".page-dot").forEach(function (dot, index) {
-      dot.classList.toggle("is-complete", pageActivityComplete(index));
-    });
 
     if (celebrate && complete) {
-      const rect = els.pageActivity.getBoundingClientRect();
-      burst(rect.left + rect.width / 2, rect.top + 18, ["#25BFA6", "#FFC83D", "#FF6B57", "#FFF7E7"], 20);
-      announce(tr("activityCompleteAnnounce"));
+      const rect = els.activityChips.getBoundingClientRect();
+      burst(rect.left + rect.width / 2, rect.top + 18, ["#25BFA6", "#FFC83D", "#FF6B57", "#FFF7E7"], 16);
+      announce(tr("findCompleteAnnounce"));
     }
+  }
+
+  function patchPatternStyle(pattern, color) {
+    let svg;
+    let size;
+    if (pattern === "stripes") {
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M-4 16 16-4M4 24 24 4" fill="none" stroke="' + color + '" stroke-width="4" opacity=".38"/></svg>';
+      size = "16px 16px";
+    } else if (pattern === "dots") {
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="4" cy="4" r="2.2" fill="' + color + '" opacity=".4"/></svg>';
+      size = "14px 14px";
+    } else if (pattern === "waves") {
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="12"><path d="M0 6 Q5.5 0 11 6 T22 6" fill="none" stroke="' + color + '" stroke-width="2.2" opacity=".42"/></svg>';
+      size = "22px 12px";
+    } else {
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><path d="M11 3l2.1 5 5.4.5-4.1 3.6 1.2 5.3L11 14.6 6.4 17.4l1.2-5.3L3.5 8.5 8.9 8 11 3Z" fill="' + color + '" opacity=".38"/></svg>';
+      size = "22px 22px";
+    }
+    return {
+      image: 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")',
+      size: size
+    };
+  }
+
+  function patchDefaultTitle(pageIndex) {
+    return pageField(currentBook, pageIndex, "title");
+  }
+
+  function updateMakerPreview(animate) {
+    if (!currentBook || !studioDraft || !els.makerPatch) return;
+    const page = currentBook.pages[currentPage];
+    if (!page) return;
+    const spots = page.hotspots;
+    const iconIndex = Math.max(0, Math.min(spots.length - 1, Number(studioDraft.icon) || 0));
+    const spot = spots[iconIndex] || { doodle: "star" };
+    const style = patchPatternStyle(studioDraft.pattern, studioDraft.color);
+    const previewName = cleanPatchName(studioDraft.name, patchDefaultTitle(currentPage));
+
+    els.makerPatch.style.setProperty("--patch-color", studioDraft.color);
+    els.makerFace.style.backgroundImage = style.image;
+    els.makerFace.style.backgroundSize = style.size;
+    els.makerIcon.innerHTML = window.StoryArt.doodle(spot.doodle, studioDraft.color);
+    els.makerPreviewName.textContent = previewName || tr("studioUntitled");
+    if (animate) {
+      els.makerIcon.classList.remove("maker-icon-bump");
+      void els.makerIcon.offsetWidth;
+      els.makerIcon.classList.add("maker-icon-bump");
+    }
+  }
+
+  function updateMakerSelection() {
+    if (!studioDraft) return;
+    if (els.makerIconOptions) {
+      els.makerIconOptions.querySelectorAll("[data-maker-icon]").forEach(function (button) {
+        const selected = Number(button.getAttribute("data-maker-icon")) === studioDraft.icon;
+        button.classList.toggle("is-selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
+    if (els.makerColorOptions) {
+      els.makerColorOptions.querySelectorAll("[data-maker-color]").forEach(function (button) {
+        const selected = button.getAttribute("data-maker-color").toLowerCase() === studioDraft.color.toLowerCase();
+        button.classList.toggle("is-selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
+    if (els.makerPatternOptions) {
+      els.makerPatternOptions.querySelectorAll("[data-maker-pattern]").forEach(function (button) {
+        const selected = button.getAttribute("data-maker-pattern") === studioDraft.pattern;
+        button.classList.toggle("is-selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
+  }
+
+  function buildMakerControls(page) {
+    if (!studioDraft) return;
+    els.makerIconOptions.innerHTML = page.hotspots.map(function (spot, index) {
+      const label = hotspotField(currentBook, currentPage, index, "label");
+      return '<button class="maker-icon-option" type="button" data-maker-icon="' + index + '"' +
+        ' aria-pressed="' + String(index === studioDraft.icon) + '"' +
+        ' aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '">' +
+        window.StoryArt.doodle(spot.doodle, spot.accent || currentBook.accent) +
+        '<span class="maker-icon-label">' + escapeHtml(label) + "</span>" +
+      "</button>";
+    }).join("");
+
+    els.makerColorOptions.innerHTML = PATCH_COLORS.map(function (color) {
+      const label = tr(color.key);
+      return '<button class="maker-color-option" type="button" data-maker-color="' + color.value + '"' +
+        ' style="--swatch:' + color.value + '" aria-pressed="' + String(color.value.toLowerCase() === studioDraft.color.toLowerCase()) + '"' +
+        ' aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '">' +
+        '<span class="sr-only">' + escapeHtml(label) + "</span></button>";
+    }).join("");
+
+    els.makerPatternOptions.innerHTML = PATCH_PATTERNS.map(function (pattern) {
+      const label = tr(pattern.key);
+      return '<button class="maker-pattern-option" type="button" data-maker-pattern="' + pattern.id + '"' +
+        ' aria-pressed="' + String(pattern.id === studioDraft.pattern) + '"' +
+        ' aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '"></button>';
+    }).join("");
+    els.makerPatternOptions.querySelectorAll("[data-maker-pattern]").forEach(function (button) {
+      const style = patchPatternStyle(button.getAttribute("data-maker-pattern"), "#26324B");
+      button.style.backgroundImage = style.image;
+      button.style.backgroundSize = style.size;
+    });
+
+    if (els.makerNameInput) els.makerNameInput.value = studioDraft.name;
+    updateMakerSelection();
+  }
+
+  function renderStudio(page, pageIndex) {
+    if (!currentBook || !page || !els.makerPatch) return;
+    const title = patchDefaultTitle(pageIndex);
+    const preferred = PATCH_COLORS.some(function (color) {
+      return color.value.toLowerCase() === String(currentBook.accent || "").toLowerCase();
+    }) ? currentBook.accent : PATCH_COLORS[0].value;
+    studioSaved = pageProject(currentBook.id, pageIndex);
+    studioDraft = normalizeProject(
+      studioSaved || { icon: 0, color: preferred, pattern: "stars", name: title },
+      title
+    );
+    if (page.hotspots.length) {
+      studioDraft.icon = Math.max(0, Math.min(page.hotspots.length - 1, studioDraft.icon));
+    }
+    studioDirty = false;
+    buildMakerControls(page);
+    updateMakerPreview(false);
+    updateStudioGate();
+  }
+
+  function setActivityTab(tab, focus) {
+    const nextTab = tab === "find" ? "find" : "make";
+    if (!els.makeTab || !els.findTab) return;
+    const makeActive = nextTab === "make";
+    els.makeTab.classList.toggle("is-active", makeActive);
+    els.findTab.classList.toggle("is-active", !makeActive);
+    els.makeTab.setAttribute("aria-selected", String(makeActive));
+    els.findTab.setAttribute("aria-selected", String(!makeActive));
+    els.makeTab.tabIndex = makeActive ? 0 : -1;
+    els.findTab.tabIndex = makeActive ? -1 : 0;
+    els.makePane.hidden = !makeActive;
+    els.findPane.hidden = makeActive;
+    els.pageActivity.setAttribute("data-tab", nextTab);
+    if (!makeActive) clearHint();
+    if (focus) {
+      (makeActive ? els.makeTab : els.findTab).focus({ preventScroll: true });
+    }
+  }
+
+  function updateStudioGate() {
+    if (!currentBook) return;
+    const complete = pageProjectComplete(currentPage);
+    if (els.makerSavedTag) els.makerSavedTag.hidden = !complete;
+    if (els.makerSaveBtn) {
+      const label = els.makerSaveBtn.querySelector("span");
+      if (label) label.textContent = complete ? tr("studioUpdate") : tr("studioKeep");
+      els.makerSaveBtn.classList.toggle("is-update", complete);
+    }
+    if (els.makerState) {
+      els.makerState.textContent = !complete
+        ? tr("studioNewState")
+        : (studioDirty ? tr("studioDirtyState") : tr("studioSavedState"));
+    }
+    els.pageActivity.classList.toggle("is-complete", complete);
+    if (els.nextBtn) {
+      els.nextBtn.classList.toggle("is-waiting", !complete);
+      els.nextBtn.title = complete ? "" : tr("studioLocked");
+    }
+    els.pageDots.querySelectorAll(".page-dot").forEach(function (dot, index) {
+      dot.classList.toggle("is-complete", pageProjectComplete(index));
+    });
+  }
+
+  function markStudioDirty() {
+    if (!studioDraft) return;
+    studioDirty = true;
+    updateMakerPreview(true);
+    updateMakerSelection();
+    updateStudioGate();
+  }
+
+  function keepStudio() {
+    if (!currentBook || !studioDraft) return;
+    const page = currentBook.pages[currentPage];
+    if (!page) return;
+    const wasSaved = pageProjectComplete(currentPage);
+    const project = normalizeProject(studioDraft, patchDefaultTitle(currentPage));
+    savePageProject(currentPage, project);
+    studioSaved = project;
+    studioDraft = Object.assign({}, project);
+    studioDirty = false;
+    if (els.makerNameInput) els.makerNameInput.value = project.name;
+    updateMakerPreview(false);
+    updateMakerSelection();
+    updateStudioGate();
+    els.makerPatch.classList.remove("is-stamped");
+    void els.makerPatch.offsetWidth;
+    els.makerPatch.classList.add("is-stamped");
+    const rect = els.makerPatch.getBoundingClientRect();
+    burst(rect.left + rect.width / 2, rect.top + rect.height / 2, [project.color, "#FFC83D", "#FFF7E7", "#25BFA6"], wasSaved ? 8 : 18);
+    playSound(wasSaved ? "pop" : "finish");
+    announce(tr(wasSaved ? "studioUpdatedAnnounce" : "studioSavedAnnounce"));
   }
 
   function clearHint() {
@@ -624,19 +926,24 @@
 
   function nudgeActivity() {
     if (!currentBook || !els.pageActivity) return;
+    setActivityTab("make");
+    const rect = els.pageActivity.getBoundingClientRect();
+    if (rect.top < 70 || rect.bottom > window.innerHeight - 70) {
+      els.pageActivity.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+    }
     els.pageActivity.classList.remove("needs-attention");
     void els.pageActivity.offsetWidth;
     els.pageActivity.classList.add("needs-attention");
-    const message = tr("activityLocked");
-    els.activityState.textContent = message;
+    const message = tr("studioLocked");
+    els.makerState.textContent = message;
     announce(message);
     showToast(message);
     playSound("pop");
     window.setTimeout(function () {
       if (!currentBook) return;
       els.pageActivity.classList.remove("needs-attention");
-      if (!hintTimer) updateActivityUI(false);
-    }, 1200);
+      updateStudioGate();
+    }, 1400);
   }
 
   function updateRocketNote() {
@@ -683,7 +990,7 @@
 
   function nextPage() {
     if (!currentBook) return;
-    if (!pageActivityComplete(currentPage)) {
+    if (!pageProjectComplete(currentPage)) {
       nudgeActivity();
       return;
     }
@@ -705,7 +1012,7 @@
 
   function finishBook() {
     if (!currentBook) return;
-    if (!pageActivityComplete(currentPage)) {
+    if (!pageProjectComplete(currentPage)) {
       nudgeActivity();
       return;
     }
@@ -713,9 +1020,15 @@
     const count = bookFoundCount(book);
     const total = totalSpots(book);
     const title = bookField(book, "title");
-    const message = count === total
-      ? fmt("finishAllToast", { total: total, title: title })
-      : fmt("finishSomeToast", { count: count, total: total, title: title });
+    const patches = bookProjectCount(book);
+    const pageCount = book.pages.length;
+    const message = fmt("finishProjectsToast", {
+      patches: patches,
+      pages: pageCount,
+      clues: count,
+      total: total,
+      title: title
+    });
 
     playSound("finish");
     burst(window.innerWidth / 2, window.innerHeight * 0.34, ["#FFC83D", "#FF6B57", "#25BFA6", "#FFF7E7", "#FF8FB1"], 24);
@@ -1111,6 +1424,10 @@
     }
     if (els.readerView.hidden) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    const targetTag = target && target.tagName ? target.tagName.toLowerCase() : "";
+    if (targetTag === "input" || targetTag === "textarea" || (target && target.isContentEditable)) return;
+    if (target && target.closest && target.closest(".page-activity")) return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
       nextPage();
@@ -1174,6 +1491,54 @@
       else nextPage();
     });
     els.activityHintBtn.addEventListener("click", showHint);
+    els.makeTab.addEventListener("click", function () { setActivityTab("make"); });
+    els.findTab.addEventListener("click", function () { setActivityTab("find"); });
+    els.makeTab.parentElement.addEventListener("keydown", function (event) {
+      const tabs = [els.makeTab, els.findTab];
+      const current = tabs.indexOf(document.activeElement);
+      if (current < 0) return;
+      let next = current;
+      if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+      setActivityTab(next === 0 ? "make" : "find", true);
+    });
+    els.makerIconOptions.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-maker-icon]");
+      if (!button || !studioDraft) return;
+      studioDraft.icon = Number(button.getAttribute("data-maker-icon"));
+      markStudioDirty();
+    });
+    els.makerColorOptions.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-maker-color]");
+      if (!button || !studioDraft) return;
+      studioDraft.color = button.getAttribute("data-maker-color");
+      markStudioDirty();
+    });
+    els.makerPatternOptions.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-maker-pattern]");
+      if (!button || !studioDraft) return;
+      studioDraft.pattern = button.getAttribute("data-maker-pattern");
+      markStudioDirty();
+    });
+    els.makerNameInput.addEventListener("input", function () {
+      if (!studioDraft) return;
+      studioDraft.name = els.makerNameInput.value;
+      studioDirty = true;
+      updateMakerPreview(false);
+      updateStudioGate();
+    });
+    els.makerNameInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        keepStudio();
+      }
+    });
+    els.makerSaveBtn.addEventListener("click", keepStudio);
     els.tinyBackdrop.addEventListener("click", function () {
       closeTiny();
     });

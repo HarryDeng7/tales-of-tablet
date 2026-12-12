@@ -81,7 +81,7 @@
         <div class="header-tools">
           <p class="header-tip">
             <svg class="icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
-            <span data-i18n="headerTip">Complete the picture hunt on every page</span>
+            <span data-i18n="headerTip">Make a page patch in every story</span>
           </p>
           <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria="languageLabel">
             <button class="lang-btn" type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -270,8 +270,8 @@
             <article class="how-card">
               <span class="step-number">3</span>
               <span class="how-icon how-icon-teal" aria-hidden="true"><svg class="icon"><use href="#icon-sparkles"></use></svg></span>
-              <h3 data-i18n="step3Title">Complete the picture hunt</h3>
-              <p data-i18n="step3Text">Every picture hides three things. Find them all to unlock the next page and read their tiny stories.</p>
+              <h3 data-i18n="step3Title">Make each page yours</h3>
+              <p data-i18n="step3Text">Create a page patch on every page, then hunt for bonus picture clues and tiny stories.</p>
             </article>
           </div>
         </section>
@@ -340,23 +340,83 @@
               <div class="copy-rule" aria-hidden="true">
                 <span></span><svg class="icon"><use href="#icon-star"></use></svg><span></span>
               </div>
-              <section class="page-activity" id="pageActivity" aria-labelledby="activityTitle">
+              <section class="page-activity" id="pageActivity" aria-label="Page activity" data-i18n-aria="activitySectionLabel">
                 <div class="activity-topline">
-                  <span class="activity-kicker">
-                    <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
-                    <span data-i18n="activityKicker">Picture hunt</span>
+                  <div class="activity-tabs" role="tablist" aria-label="Page activity" data-i18n-aria="activitySectionLabel">
+                    <button class="activity-tab is-active" id="makeTab" type="button" role="tab" aria-selected="true" aria-controls="makePane" data-activity-tab="make">
+                      <svg class="icon" aria-hidden="true"><use href="#icon-pencil"></use></svg>
+                      <span data-i18n="tabMake">Create</span>
+                    </button>
+                    <button class="activity-tab" id="findTab" type="button" role="tab" aria-selected="false" aria-controls="findPane" data-activity-tab="find" tabindex="-1">
+                      <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                      <span data-i18n="tabFind">Find</span>
+                    </button>
+                  </div>
+                  <span class="maker-saved-tag" id="makerSavedTag" hidden>
+                    <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+                    <span data-i18n="makerSavedTag">Saved</span>
                   </span>
-                  <span class="activity-count" id="activityCount" aria-live="polite">0 / 3</span>
                 </div>
-                <h2 class="activity-title" id="activityTitle" data-i18n="activityTitle">Find all three hidden things.</h2>
-                <p class="activity-prompt" data-i18n="activityPrompt">Tap each one in the picture. Complete the hunt to unlock the next page.</p>
-                <div class="activity-chips" id="activityChips"></div>
-                <div class="activity-footer">
-                  <button class="activity-hint" id="activityHintBtn" type="button">
-                    <svg class="icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
-                    <span data-i18n="activityHint">Show a hint</span>
-                  </button>
-                  <p class="activity-state" id="activityState" aria-live="polite"></p>
+
+                <div class="activity-pane" id="makePane" role="tabpanel" aria-labelledby="makeTab">
+                  <h2 class="activity-title" id="makeTitle" data-i18n="studioTitle">Make a page patch.</h2>
+                  <p class="activity-prompt" data-i18n="studioPrompt">Choose an icon, color, pattern, and name. Save it to unlock the next page.</p>
+                  <div class="maker-layout">
+                    <div class="maker-preview-wrap">
+                      <div class="maker-patch" id="makerPatch">
+                        <span class="maker-patch__thread" aria-hidden="true"></span>
+                        <div class="maker-patch__face" id="makerFace">
+                          <div class="maker-patch__icon" id="makerIcon" aria-hidden="true"></div>
+                        </div>
+                      </div>
+                      <p class="maker-preview-name" id="makerPreviewName"></p>
+                    </div>
+                    <div class="maker-controls">
+                      <div class="maker-field">
+                        <span class="maker-label" data-i18n="studioIcon">Icon</span>
+                        <div class="maker-icon-options" id="makerIconOptions" role="group" aria-label="Patch icon" data-i18n-aria="studioIcon"></div>
+                      </div>
+                      <div class="maker-field">
+                        <span class="maker-label" data-i18n="studioColor">Color</span>
+                        <div class="maker-color-options" id="makerColorOptions" role="group" aria-label="Patch color" data-i18n-aria="studioColor"></div>
+                      </div>
+                      <div class="maker-field">
+                        <span class="maker-label" data-i18n="studioPattern">Pattern</span>
+                        <div class="maker-pattern-options" id="makerPatternOptions" role="group" aria-label="Patch pattern" data-i18n-aria="studioPattern"></div>
+                      </div>
+                      <label class="maker-name-field" for="makerNameInput">
+                        <span data-i18n="studioName">Patch name</span>
+                        <input id="makerNameInput" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+                      </label>
+                    </div>
+                  </div>
+                  <div class="activity-footer">
+                    <button class="activity-save" id="makerSaveBtn" type="button">
+                      <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+                      <span data-i18n="studioKeep">Save patch</span>
+                    </button>
+                    <p class="activity-state" id="makerState" aria-live="polite"></p>
+                  </div>
+                </div>
+
+                <div class="activity-pane" id="findPane" role="tabpanel" aria-labelledby="findTab" hidden>
+                  <div class="activity-find-head">
+                    <span class="activity-kicker">
+                      <svg class="icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+                      <span data-i18n="findKicker">Bonus picture hunt</span>
+                    </span>
+                    <span class="activity-count" id="activityCount" aria-live="polite">0 / 3</span>
+                  </div>
+                  <h2 class="activity-title" id="findTitle" data-i18n="findTitle">Find the hidden things.</h2>
+                  <p class="activity-prompt" data-i18n="findPrompt">Tap each one in the picture for a tiny story. This bonus is optional.</p>
+                  <div class="activity-chips" id="activityChips"></div>
+                  <div class="activity-footer">
+                    <button class="activity-hint" id="activityHintBtn" type="button">
+                      <svg class="icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+                      <span data-i18n="activityHint">Show a hint</span>
+                    </button>
+                    <p class="activity-state" id="activityState" aria-live="polite"></p>
+                  </div>
                 </div>
               </section>
               <div class="your-rocket-note" id="yourRocketNote" hidden>
@@ -383,7 +443,7 @@
           <div class="progress-track" aria-hidden="true"><span id="progressFill"></span></div>
           <p class="found-line">
             <svg class="icon" aria-hidden="true"><use href="#icon-star"></use></svg>
-            <span id="foundLine">0 tiny pages found</span>
+            <span id="foundLine">0 bonus clues found</span>
           </p>
         </div>
         <button class="turn-button turn-next" id="nextBtn" aria-label="Go to the next page">
