@@ -3,9 +3,46 @@
 
   const books = Array.isArray(window.STORY_BOOKS) ? window.STORY_BOOKS : [];
   const FOUND_KEY = "story-rocket-found-v1";
-  const PROJECT_KEY = "story-rocket-page-projects-v1";
+  const PROJECT_KEY = "story-rocket-workshops-v2";
   const SOUND_KEY = "story-rocket-sound-v1";
   const LANG_KEY = "story-rocket-lang-v1";
+  const PAGE_WORKSHOPS = {
+    johnny: [
+      { type: "constellation", color: "#FFC83D" },
+      { type: "paint", shape: "rocket" },
+      { type: "sequence", order: [0, 1, 2], color: "#FF8A3D" },
+      { type: "constellation", color: "#BFEAF7" },
+      { type: "pack" },
+      { type: "patch" },
+      { type: "grow" },
+      { type: "patch" }
+    ],
+    luna: [
+      { type: "constellation", color: "#FFE170" },
+      { type: "sequence", order: [0, 2, 1], color: "#FF8FB1" },
+      { type: "paint", shape: "kite" },
+      { type: "sequence", order: [1, 0, 2], color: "#4B7BFF" },
+      { type: "patch" }
+    ],
+    dragon: [
+      { type: "pack" },
+      { type: "patch" },
+      { type: "paint", shape: "sock" },
+      { type: "sequence", order: [0, 2, 1], color: "#FFC83D" },
+      { type: "patch" }
+    ]
+  };
+  const PACK_ITEMS = [
+    { id: "sandwich", key: "itemSandwich", doodle: "snack", color: "#FFC83D" },
+    { id: "cookie", key: "itemCookie", doodle: "cookie", color: "#C98A55" },
+    { id: "starberry", key: "itemStarberry", doodle: "star", color: "#FF8A3D" },
+    { id: "juice", key: "itemJuice", doodle: "juice", color: "#4B7BFF" }
+  ];
+  const CONSTELLATION_STARS = [
+    { x: 12, y: 24 }, { x: 21, y: 62 }, { x: 31, y: 36 }, { x: 38, y: 78 },
+    { x: 49, y: 18 }, { x: 54, y: 53 }, { x: 64, y: 74 }, { x: 72, y: 32 },
+    { x: 82, y: 58 }, { x: 90, y: 20 }
+  ];
   const PATCH_COLORS = [
     { value: "#FF6B57", key: "colorCoral" },
     { value: "#FF8A3D", key: "colorTangerine" },
@@ -19,6 +56,19 @@
     { id: "stripes", key: "patternStripes" },
     { id: "dots", key: "patternDots" },
     { id: "waves", key: "patternWaves" }
+  ];
+  const STAR_COLORS = [
+    { value: "#FFC83D", key: "colorSunshine" },
+    { value: "#BFEAF7", key: "colorSky" },
+    { value: "#25BFA6", key: "colorMint" },
+    { value: "#FF8FB1", key: "colorBubblegum" },
+    { value: "#FFF7E7", key: "colorCloud" }
+  ];
+  const LEAF_COLORS = [
+    { value: "#7BC88B", key: "colorLeaf" },
+    { value: "#25BFA6", key: "colorMint" },
+    { value: "#FFC83D", key: "colorSunshine" },
+    { value: "#FF8FB1", key: "colorBubblegum" }
   ];
   const I18N = window.STORY_I18N || { ui: { en: {}, zh: {} }, booksZh: {} };
 
@@ -45,6 +95,10 @@
     findTab: document.getElementById("findTab"),
     makePane: document.getElementById("makePane"),
     findPane: document.getElementById("findPane"),
+    makeTitle: document.getElementById("makeTitle"),
+    makePrompt: document.getElementById("makePrompt"),
+    patchMaker: document.getElementById("patchMaker"),
+    customMaker: document.getElementById("customMaker"),
     activityCount: document.getElementById("activityCount"),
     activityChips: document.getElementById("activityChips"),
     activityHintBtn: document.getElementById("activityHintBtn"),
@@ -91,6 +145,11 @@
   let studioDraft = null;
   let studioSaved = null;
   let studioDirty = false;
+  let currentWorkshop = null;
+  let workshopReady = false;
+  let workshopInstruction = "";
+  let customState = null;
+  let refreshCustomWorkshop = null;
   let currentBook = null;
   let currentPage = 0;
   let isTinyOpen = false;
@@ -186,9 +245,16 @@
     return bookProjects[String(pageIndex)] || null;
   }
 
+  function workshopSpecFor(bookId, pageIndex) {
+    const specs = PAGE_WORKSHOPS[bookId];
+    return (specs && specs[pageIndex]) || { type: "patch" };
+  }
+
   function pageProjectComplete(pageIndex) {
     if (!currentBook) return false;
-    return Boolean(pageProject(currentBook.id, pageIndex));
+    const project = pageProject(currentBook.id, pageIndex);
+    if (!project) return false;
+    return project.type === workshopSpecFor(currentBook.id, pageIndex).type;
   }
 
   function savePageProject(pageIndex, project) {
@@ -785,23 +851,52 @@
     updateMakerSelection();
   }
 
+  function workshopCopy(type) {
+    const key = "workshop" + type.charAt(0).toUpperCase() + type.slice(1);
+    return {
+      title: tr(key + "Title") || tr("studioTitle"),
+      prompt: tr(key + "Prompt") || tr("studioPrompt")
+    };
+  }
+
   function renderStudio(page, pageIndex) {
-    if (!currentBook || !page || !els.makerPatch) return;
+    if (!currentBook || !page || !els.patchMaker) return;
     const title = patchDefaultTitle(pageIndex);
     const preferred = PATCH_COLORS.some(function (color) {
       return color.value.toLowerCase() === String(currentBook.accent || "").toLowerCase();
     }) ? currentBook.accent : PATCH_COLORS[0].value;
-    studioSaved = pageProject(currentBook.id, pageIndex);
-    studioDraft = normalizeProject(
-      studioSaved || { icon: 0, color: preferred, pattern: "stars", name: title },
-      title
-    );
-    if (page.hotspots.length) {
-      studioDraft.icon = Math.max(0, Math.min(page.hotspots.length - 1, studioDraft.icon));
-    }
+    const savedProject = pageProject(currentBook.id, pageIndex);
+    currentWorkshop = workshopSpecFor(currentBook.id, pageIndex);
+    studioSaved = savedProject && savedProject.type === currentWorkshop.type ? savedProject : null;
     studioDirty = false;
-    buildMakerControls(page);
-    updateMakerPreview(false);
+    refreshCustomWorkshop = null;
+    customState = null;
+    workshopReady = true;
+    workshopInstruction = tr("studioNewState");
+
+    const copy = workshopCopy(currentWorkshop.type);
+    els.makeTitle.textContent = copy.title;
+    els.makePrompt.textContent = copy.prompt;
+    els.customMaker.innerHTML = "";
+
+    if (currentWorkshop.type === "patch") {
+      els.patchMaker.hidden = false;
+      els.customMaker.hidden = true;
+      studioDraft = normalizeProject(
+        studioSaved || { icon: 0, color: preferred, pattern: "stars", name: title },
+        title
+      );
+      if (page.hotspots.length) {
+        studioDraft.icon = Math.max(0, Math.min(page.hotspots.length - 1, studioDraft.icon));
+      }
+      buildMakerControls(page);
+      updateMakerPreview(false);
+      workshopReady = true;
+    } else {
+      els.patchMaker.hidden = true;
+      els.customMaker.hidden = false;
+      renderCustomWorkshop(page, pageIndex);
+    }
     updateStudioGate();
   }
 
@@ -832,10 +927,11 @@
       const label = els.makerSaveBtn.querySelector("span");
       if (label) label.textContent = complete ? tr("studioUpdate") : tr("studioKeep");
       els.makerSaveBtn.classList.toggle("is-update", complete);
+      els.makerSaveBtn.disabled = !workshopReady;
     }
     if (els.makerState) {
       els.makerState.textContent = !complete
-        ? tr("studioNewState")
+        ? (workshopInstruction || tr("studioNewState"))
         : (studioDirty ? tr("studioDirtyState") : tr("studioSavedState"));
     }
     els.pageActivity.classList.toggle("is-complete", complete);
@@ -856,16 +952,18 @@
     updateStudioGate();
   }
 
-  function keepStudio() {
+  function savePatchCreation() {
     if (!currentBook || !studioDraft) return;
     const page = currentBook.pages[currentPage];
     if (!page) return;
     const wasSaved = pageProjectComplete(currentPage);
     const project = normalizeProject(studioDraft, patchDefaultTitle(currentPage));
+    project.type = "patch";
     savePageProject(currentPage, project);
     studioSaved = project;
     studioDraft = Object.assign({}, project);
     studioDirty = false;
+    workshopReady = true;
     if (els.makerNameInput) els.makerNameInput.value = project.name;
     updateMakerPreview(false);
     updateMakerSelection();
@@ -877,6 +975,627 @@
     burst(rect.left + rect.width / 2, rect.top + rect.height / 2, [project.color, "#FFC83D", "#FFF7E7", "#25BFA6"], wasSaved ? 8 : 18);
     playSound(wasSaved ? "pop" : "finish");
     announce(tr(wasSaved ? "studioUpdatedAnnounce" : "studioSavedAnnounce"));
+  }
+
+  function saveCustomCreation() {
+    if (!currentBook || !customState || !currentWorkshop || !workshopReady) return;
+    const page = currentBook.pages[currentPage];
+    if (!page) return;
+    const wasSaved = pageProjectComplete(currentPage);
+    let project = null;
+    if (currentWorkshop.type === "paint") {
+      project = {
+        type: "paint",
+        shape: currentWorkshop.shape,
+        main: customState.main,
+        accent: customState.accent,
+        name: cleanPatchName(customState.name, patchDefaultTitle(currentPage))
+      };
+    } else if (currentWorkshop.type === "pack") {
+      project = { type: "pack", items: customState.items.slice(), color: customState.color };
+    } else if (currentWorkshop.type === "sequence") {
+      project = { type: "sequence", order: currentWorkshop.order.slice(), color: customState.color, completed: true };
+    } else if (currentWorkshop.type === "constellation") {
+      project = {
+        type: "constellation",
+        stars: customState.stars.slice(),
+        color: customState.color,
+        name: cleanPatchName(customState.name, patchDefaultTitle(currentPage))
+      };
+    } else if (currentWorkshop.type === "grow") {
+      project = {
+        type: "grow",
+        pot: customState.pot,
+        leaf: customState.leaf,
+        name: cleanPatchName(customState.name, patchDefaultTitle(currentPage)),
+        waters: 3
+      };
+    }
+    if (!project) return;
+    savePageProject(currentPage, project);
+    studioSaved = project;
+    studioDirty = false;
+    workshopReady = true;
+    updateStudioGate();
+    const preview = els.customMaker.querySelector("[data-save-preview]");
+    if (preview) {
+      preview.classList.remove("is-stamped");
+      void preview.offsetWidth;
+      preview.classList.add("is-stamped");
+      const rect = preview.getBoundingClientRect();
+      burst(rect.left + rect.width / 2, rect.top + rect.height / 2, ["#FFC83D", "#FF6B57", "#25BFA6", "#FFF7E7"], wasSaved ? 8 : 18);
+    }
+    playSound(wasSaved ? "pop" : "finish");
+    announce(tr(wasSaved ? "studioUpdatedAnnounce" : "studioSavedAnnounce"));
+  }
+
+  function keepStudio() {
+    if (!currentBook || !workshopReady) return;
+    if (!currentWorkshop || currentWorkshop.type === "patch") savePatchCreation();
+    else saveCustomCreation();
+  }
+
+  function normalizeWorkshopColor(value, palette, fallback) {
+    const found = palette.find(function (color) {
+      return color.value.toLowerCase() === String(value || "").toLowerCase();
+    });
+    return found ? found.value : fallback;
+  }
+
+  function customColorMarkup(palette, selected) {
+    return palette.map(function (color) {
+      const label = tr(color.key);
+      const active = color.value.toLowerCase() === String(selected).toLowerCase();
+      return '<button class="maker-color-option' + (active ? " is-selected" : "") + '" type="button"' +
+        ' data-color="' + color.value + '" style="--swatch:' + color.value + '"' +
+        ' aria-pressed="' + String(active) + '" aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '">' +
+        '<span class="sr-only">' + escapeHtml(label) + "</span></button>";
+    }).join("");
+  }
+
+  function bindCustomColors(root, selector, palette, selected, onChange) {
+    const container = root.querySelector(selector);
+    if (!container) return;
+    container.innerHTML = customColorMarkup(palette, selected);
+    container.querySelectorAll("[data-color]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const value = button.getAttribute("data-color");
+        container.querySelectorAll("[data-color]").forEach(function (item) {
+          const active = item === button;
+          item.classList.toggle("is-selected", active);
+          item.setAttribute("aria-pressed", String(active));
+        });
+        onChange(value);
+      });
+    });
+  }
+
+  function customNameFieldMarkup(value) {
+    return '<label class="maker-name-field"><span>' + escapeHtml(tr("studioName")) + "</span>" +
+      '<input data-workshop-name type="text" maxlength="24" autocomplete="off" spellcheck="false" value="' + escapeHtml(value) + '"></label>';
+  }
+
+  function bindCustomName(root, onChange) {
+    const input = root.querySelector("[data-workshop-name]");
+    if (!input) return;
+    input.addEventListener("input", function () {
+      onChange(input.value);
+    });
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        keepStudio();
+      }
+    });
+  }
+
+  function markCustomWorkshopDirty(ready, instruction) {
+    studioDirty = true;
+    workshopReady = ready;
+    workshopInstruction = instruction;
+    updateStudioGate();
+  }
+
+  function renderPaintWorkshop(page, pageIndex) {
+    const shape = currentWorkshop.shape || "rocket";
+    const saved = studioSaved && studioSaved.type === "paint" ? studioSaved : null;
+    const main = normalizeWorkshopColor(saved && saved.main, PATCH_COLORS, PATCH_COLORS[0].value);
+    const accent = normalizeWorkshopColor(saved && saved.accent, PATCH_COLORS, PATCH_COLORS[2].value);
+    const name = cleanPatchName(saved && saved.name, patchDefaultTitle(pageIndex));
+    const root = els.customMaker;
+    customState = { main: main, accent: accent, name: name };
+    workshopReady = true;
+    workshopInstruction = tr("paintInstruction");
+    studioDirty = false;
+    root.innerHTML =
+      '<div class="custom-workshop paint-workshop">' +
+        '<div class="custom-preview-wrap">' +
+          '<div class="paint-artboard" data-save-preview data-shape="' + shape + '"></div>' +
+          '<p class="maker-preview-name" data-workshop-preview-name></p>' +
+        "</div>" +
+        '<div class="maker-controls">' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("paintMain")) + '</span><div class="maker-color-options" data-colors="paint-main"></div></div>' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("paintAccent")) + '</span><div class="maker-color-options" data-colors="paint-accent"></div></div>' +
+          customNameFieldMarkup(name) +
+        "</div>" +
+      "</div>";
+
+    function refresh(animate) {
+      const art = root.querySelector(".paint-artboard");
+      const previewName = root.querySelector("[data-workshop-preview-name]");
+      if (art) art.innerHTML = paintShapeMarkup(shape, customState.main, customState.accent);
+      if (previewName) previewName.textContent = cleanPatchName(customState.name, patchDefaultTitle(currentPage));
+      if (animate && art) {
+        art.classList.remove("is-refreshing");
+        void art.offsetWidth;
+        art.classList.add("is-refreshing");
+      }
+    }
+    refreshCustomWorkshop = refresh;
+
+    bindCustomColors(root, '[data-colors="paint-main"]', PATCH_COLORS, main, function (value) {
+      customState.main = value;
+      refresh(true);
+      markCustomWorkshopDirty(true, tr("paintInstruction"));
+    });
+    bindCustomColors(root, '[data-colors="paint-accent"]', PATCH_COLORS, accent, function (value) {
+      customState.accent = value;
+      refresh(true);
+      markCustomWorkshopDirty(true, tr("paintInstruction"));
+    });
+    bindCustomName(root, function (value) {
+      customState.name = value;
+      refresh(false);
+      markCustomWorkshopDirty(true, tr("paintInstruction"));
+    });
+    refresh(false);
+  }
+
+  function paintShapeMarkup(shape, main, accent) {
+    if (shape === "kite") {
+      return '<svg class="paint-shape" viewBox="0 0 180 160" aria-hidden="true">' +
+        '<path d="M90 12L145 62 90 126 35 62Z" fill="' + main + '" stroke="#26324B" stroke-width="5" stroke-linejoin="round"/>' +
+        '<path d="M90 13v112M36 62h108" fill="none" stroke="' + accent + '" stroke-width="3.5"/>' +
+        '<path d="M90 126c-14 10 9 14-4 25" fill="none" stroke="#26324B" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M82 133l9 4-9 6M79 143l9 4-9 6" fill="' + accent + '" stroke="#26324B" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<path d="M145 62 165 98" fill="none" stroke="#26324B" stroke-width="2" stroke-linecap="round" opacity=".45"/>' +
+        window.StoryArt.fiveStar(62, 45, 8, "#FFF7E7", "#26324B", 2) +
+      "</svg>";
+    }
+    if (shape === "sock") {
+      return '<svg class="paint-shape" viewBox="0 0 180 160" aria-hidden="true">' +
+        '<path d="M45 15h74v54c0 24 25 31 25 54 0 22-20 31-43 31-24 0-41-13-41-34V68" fill="' + main + '" stroke="#26324B" stroke-width="5" stroke-linejoin="round"/>' +
+        '<path d="M45 16h74v20H45Z" fill="' + accent + '" stroke="#26324B" stroke-width="3.5"/>' +
+        '<path d="M51 54h60M55 74h56" fill="none" stroke="' + accent + '" stroke-width="7" stroke-linecap="round"/>' +
+        '<path d="M70 139c10 4 22 2 31-5" fill="none" stroke="#26324B" stroke-width="3" stroke-linecap="round" opacity=".28"/>' +
+        '<g fill="none" stroke="#6FA6D8" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M29 31l-6 9M26 72l-7 8M32 112l-6 8"/></g>' +
+      "</svg>";
+    }
+    return '<svg class="paint-shape rocket-paint-shape" viewBox="0 0 180 160" aria-hidden="true">' +
+      window.StoryArt.rocket(90, 150, 0.5, { body: main, fin: accent, nose: "#FFE0A6", face: true, flame: false }) +
+    "</svg>";
+  }
+
+  function packItem(id) {
+    return PACK_ITEMS.find(function (item) { return item.id === id; }) || null;
+  }
+
+  function renderPackWorkshop(page, pageIndex) {
+    const saved = studioSaved && studioSaved.type === "pack" ? studioSaved : null;
+    const savedItems = saved && Array.isArray(saved.items) ? saved.items.filter(function (id, index) {
+      return Boolean(packItem(id)) && saved.items.indexOf(id) === index;
+    }).slice(0, 3) : [];
+    const color = normalizeWorkshopColor(saved && saved.color, PATCH_COLORS, PATCH_COLORS[2].value);
+    const root = els.customMaker;
+    customState = { items: savedItems, color: color };
+    workshopReady = savedItems.length === 3;
+    workshopInstruction = workshopReady ? tr("workshopReadyState") : fmt("packNeedItems", { count: 3 - savedItems.length });
+    studioDirty = false;
+    root.innerHTML =
+      '<div class="custom-workshop pack-workshop">' +
+        '<div class="custom-preview-wrap">' +
+          '<div class="pack-preview" data-save-preview style="--pack-color:' + color + '"></div>' +
+          '<p class="maker-preview-name" data-pack-count></p>' +
+        "</div>" +
+        '<div class="maker-controls">' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("packPickThree")) + '</span><div class="pack-items"></div></div>' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("packContainer")) + '</span><div class="maker-color-options" data-colors="pack-color"></div></div>' +
+        "</div>" +
+      "</div>";
+
+    const itemsRoot = root.querySelector(".pack-items");
+    itemsRoot.innerHTML = PACK_ITEMS.map(function (item) {
+      const active = customState.items.indexOf(item.id) !== -1;
+      return '<button class="pack-item-option' + (active ? " is-selected" : "") + '" type="button" data-pack-item="' + item.id + '"' +
+        ' aria-pressed="' + String(active) + '">' +
+        '<span class="pack-item-icon">' + window.StoryArt.doodle(item.doodle, item.color) + "</span>" +
+        '<span class="pack-item-label">' + escapeHtml(tr(item.key)) + "</span>" +
+        '<span class="pack-item-check" aria-hidden="true">' + (active ? '<svg class="icon"><use href="#icon-check"></use></svg>' : "") + "</span>" +
+      "</button>";
+    }).join("");
+
+    function refresh(animate) {
+      const preview = root.querySelector(".pack-preview");
+      const count = root.querySelector("[data-pack-count]");
+      if (preview) {
+        preview.style.setProperty("--pack-color", customState.color);
+        preview.innerHTML = '<div class="pack-box">' +
+          '<span class="pack-box__rim"></span>' +
+          '<div class="pack-box__slots">' +
+            Array.from({ length: 3 }).map(function (unused, index) {
+              const item = packItem(customState.items[index]);
+              return '<span class="pack-slot' + (item ? " is-filled" : "") + '">' +
+                (item ? window.StoryArt.doodle(item.doodle, item.color) : '<span class="pack-slot__plus">+</span>') +
+              "</span>";
+            }).join("") +
+          "</div></div>";
+        if (animate) {
+          preview.classList.remove("is-refreshing");
+          void preview.offsetWidth;
+          preview.classList.add("is-refreshing");
+        }
+      }
+      if (count) count.textContent = customState.items.length + " / 3";
+      itemsRoot.querySelectorAll("[data-pack-item]").forEach(function (button) {
+        const active = customState.items.indexOf(button.getAttribute("data-pack-item")) !== -1;
+        button.classList.toggle("is-selected", active);
+        button.setAttribute("aria-pressed", String(active));
+        const check = button.querySelector(".pack-item-check");
+        if (check) check.innerHTML = active ? '<svg class="icon"><use href="#icon-check"></use></svg>' : "";
+      });
+      workshopReady = customState.items.length === 3;
+      workshopInstruction = workshopReady ? tr("workshopReadyState") : fmt("packNeedItems", { count: 3 - customState.items.length });
+    }
+    refreshCustomWorkshop = refresh;
+
+    itemsRoot.querySelectorAll("[data-pack-item]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const id = button.getAttribute("data-pack-item");
+        const index = customState.items.indexOf(id);
+        if (index !== -1) customState.items.splice(index, 1);
+        else if (customState.items.length < 3) customState.items.push(id);
+        else return;
+        playSound("pop");
+        refresh(true);
+        markCustomWorkshopDirty(workshopReady, workshopInstruction);
+      });
+    });
+    bindCustomColors(root, '[data-colors="pack-color"]', PATCH_COLORS, color, function (value) {
+      customState.color = value;
+      refresh(true);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    refresh(false);
+  }
+
+  function sequenceCorrectOrder(page) {
+    const source = Array.isArray(currentWorkshop.order) ? currentWorkshop.order : [0, 1, 2];
+    const used = [];
+    source.forEach(function (index) {
+      if (index >= 0 && index < page.hotspots.length && used.indexOf(index) === -1) used.push(index);
+    });
+    for (let index = 0; index < page.hotspots.length && used.length < 3; index += 1) {
+      if (used.indexOf(index) === -1) used.push(index);
+    }
+    return used.slice(0, 3);
+  }
+
+  function renderSequenceWorkshop(page, pageIndex) {
+    const correct = sequenceCorrectOrder(page);
+    const saved = studioSaved && studioSaved.type === "sequence" && studioSaved.completed ? studioSaved : null;
+    const color = normalizeWorkshopColor(saved && saved.color, PATCH_COLORS, currentWorkshop.color || PATCH_COLORS[1].value);
+    const root = els.customMaker;
+    customState = { progress: saved ? 3 : 0, color: color };
+    workshopReady = customState.progress === 3;
+    workshopInstruction = workshopReady ? tr("workshopReadyState") : tr("sequenceStart");
+    studioDirty = false;
+    const displayOrder = [correct[1], correct[2], correct[0]];
+
+    function labelFor(index) {
+      return hotspotField(currentBook, pageIndex, index, "label");
+    }
+    function doodleFor(index) {
+      return page.hotspots[index].doodle;
+    }
+
+    root.innerHTML =
+      '<div class="custom-workshop sequence-workshop">' +
+        '<div class="sequence-steps" data-save-preview>' +
+          correct.map(function (spotIndex, stepIndex) {
+            return '<span class="sequence-step">' +
+              '<span class="sequence-step__num">' + (stepIndex + 1) + "</span>" +
+              '<span class="sequence-step__icon">' + window.StoryArt.doodle(doodleFor(spotIndex), page.hotspots[spotIndex].accent) + "</span>" +
+              '<span class="sequence-step__label">' + escapeHtml(labelFor(spotIndex)) + "</span>" +
+              '<span class="sequence-step__check" aria-hidden="true"><svg class="icon"><use href="#icon-check"></use></svg></span>' +
+            "</span>";
+          }).join("") +
+          '<span class="sequence-progress"><span></span></span>' +
+        "</div>" +
+        '<div class="sequence-actions">' +
+          displayOrder.map(function (spotIndex) {
+            return '<button class="sequence-action" type="button" data-sequence-index="' + spotIndex + '">' +
+              '<span class="sequence-action__icon">' + window.StoryArt.doodle(doodleFor(spotIndex), page.hotspots[spotIndex].accent) + "</span>" +
+              '<span class="sequence-action__label">' + escapeHtml(labelFor(spotIndex)) + "</span>" +
+              '<span class="sequence-action__check" aria-hidden="true"><svg class="icon"><use href="#icon-check"></use></svg></span>' +
+            "</button>";
+          }).join("") +
+        "</div>" +
+        '<div class="maker-field sequence-color-field"><span class="maker-label">' + escapeHtml(tr("sequenceTrail")) + '</span><div class="maker-color-options" data-colors="sequence-color"></div></div>' +
+      "</div>";
+
+    const stepsRoot = root.querySelector(".sequence-steps");
+    const progressBar = root.querySelector(".sequence-progress > span");
+    const actions = Array.prototype.slice.call(root.querySelectorAll("[data-sequence-index]"));
+
+    function refresh(animate) {
+      const progress = customState.progress;
+      stepsRoot.querySelectorAll(".sequence-step").forEach(function (step, index) {
+        step.classList.toggle("is-done", index < progress);
+        step.classList.toggle("is-current", index === progress && progress < 3);
+      });
+      stepsRoot.style.setProperty("--sequence-color", customState.color);
+      if (progressBar) progressBar.style.width = (progress / 3) * 100 + "%";
+      actions.forEach(function (button) {
+        const index = Number(button.getAttribute("data-sequence-index"));
+        const done = correct.slice(0, progress).indexOf(index) !== -1;
+        button.classList.toggle("is-done", done);
+        button.disabled = progress === 3;
+      });
+      workshopReady = progress === 3;
+      if (!studioDirty) {
+        workshopInstruction = workshopReady ? tr("workshopReadyState") : tr("sequenceStart");
+      }
+      if (animate) {
+        stepsRoot.classList.remove("is-bouncing");
+        void stepsRoot.offsetWidth;
+        stepsRoot.classList.add("is-bouncing");
+      }
+    }
+    refreshCustomWorkshop = refresh;
+
+    actions.forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (customState.progress >= 3) return;
+        const index = Number(button.getAttribute("data-sequence-index"));
+        if (index === correct[customState.progress]) {
+          customState.progress += 1;
+          playSound(customState.progress === 3 ? "finish" : "pop");
+          refresh(true);
+          workshopInstruction = customState.progress === 3
+            ? tr("workshopReadyState")
+            : fmt("sequenceNext", { label: labelFor(correct[customState.progress]) });
+          markCustomWorkshopDirty(workshopReady, workshopInstruction);
+        } else {
+          customState.progress = 0;
+          playSound("wrong");
+          const workshop = root.querySelector(".sequence-workshop");
+          workshop.classList.remove("is-wrong");
+          void workshop.offsetWidth;
+          workshop.classList.add("is-wrong");
+          window.setTimeout(function () {
+            workshop.classList.remove("is-wrong");
+          }, 430);
+          refresh(false);
+          workshopInstruction = tr("sequenceWrong");
+          markCustomWorkshopDirty(false, workshopInstruction);
+        }
+      });
+    });
+
+    bindCustomColors(root, '[data-colors="sequence-color"]', PATCH_COLORS, color, function (value) {
+      customState.color = value;
+      refresh(false);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    refresh(false);
+  }
+
+  function renderConstellationWorkshop(page, pageIndex) {
+    const saved = studioSaved && studioSaved.type === "constellation" ? studioSaved : null;
+    const stars = saved && Array.isArray(saved.stars) ? saved.stars.filter(function (index, position) {
+      return Number.isInteger(index) && index >= 0 && index < CONSTELLATION_STARS.length && saved.stars.indexOf(index) === position;
+    }).slice(0, 8) : [];
+    const color = normalizeWorkshopColor(saved && saved.color, STAR_COLORS, currentWorkshop.color || STAR_COLORS[0].value);
+    const name = cleanPatchName(saved && saved.name, patchDefaultTitle(pageIndex));
+    const root = els.customMaker;
+    customState = { stars: stars, color: color, name: name };
+    workshopReady = stars.length >= 3;
+    workshopInstruction = workshopReady ? tr("workshopReadyState") : fmt("constellationNeed", { count: 3 - stars.length });
+    studioDirty = false;
+
+    root.innerHTML =
+      '<div class="custom-workshop constellation-workshop">' +
+        '<div class="constellation-map" data-save-preview>' +
+          '<svg class="constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>' +
+          '<div class="constellation-star-layer"></div>' +
+        "</div>" +
+        '<p class="maker-preview-name constellation-name" data-constellation-name></p>' +
+        '<div class="constellation-controls">' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("constellationStarColor")) + '</span><div class="maker-color-options" data-colors="constellation-color"></div></div>' +
+          customNameFieldMarkup(name) +
+          '<button class="sequence-reset" type="button" data-constellation-reset>' + escapeHtml(tr("constellationClear")) + "</button>" +
+        "</div>" +
+      "</div>";
+
+    const starLayer = root.querySelector(".constellation-star-layer");
+    const lineLayer = root.querySelector(".constellation-lines");
+    starLayer.innerHTML = CONSTELLATION_STARS.map(function (star, index) {
+      return '<button class="constellation-star" type="button" data-star="' + index + '"' +
+        ' style="left:' + star.x + "%;top:" + star.y + '%"' +
+        ' aria-label="' + escapeHtml(fmt("constellationStarAria", { number: index + 1 })) + '"' +
+        ' aria-pressed="false"><span></span></button>';
+    }).join("");
+
+    function refresh(animate) {
+      const selected = customState.stars;
+      starLayer.querySelectorAll("[data-star]").forEach(function (button) {
+        const index = Number(button.getAttribute("data-star"));
+        const active = selected.indexOf(index) !== -1;
+        button.classList.toggle("is-selected", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      const lines = [];
+      for (let index = 1; index < selected.length; index += 1) {
+        const a = CONSTELLATION_STARS[selected[index - 1]];
+        const b = CONSTELLATION_STARS[selected[index]];
+        lines.push('<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + customState.color + '" stroke-width="1.4" stroke-linecap="round"/>');
+      }
+      lineLayer.innerHTML = lines.join("");
+      root.querySelector(".constellation-map").style.setProperty("--line-color", customState.color);
+      const nameNode = root.querySelector("[data-constellation-name]");
+      if (nameNode) nameNode.textContent = cleanPatchName(customState.name, patchDefaultTitle(currentPage));
+      workshopReady = selected.length >= 3;
+      workshopInstruction = workshopReady ? tr("workshopReadyState") : fmt("constellationNeed", { count: 3 - selected.length });
+      if (animate) {
+        const map = root.querySelector(".constellation-map");
+        map.classList.remove("is-refreshing");
+        void map.offsetWidth;
+        map.classList.add("is-refreshing");
+      }
+    }
+    refreshCustomWorkshop = refresh;
+
+    starLayer.querySelectorAll("[data-star]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const index = Number(button.getAttribute("data-star"));
+        if (customState.stars.indexOf(index) !== -1 || customState.stars.length >= 8) return;
+        customState.stars.push(index);
+        playSound("pop");
+        refresh(true);
+        markCustomWorkshopDirty(workshopReady, workshopInstruction);
+      });
+    });
+    bindCustomColors(root, '[data-colors="constellation-color"]', STAR_COLORS, color, function (value) {
+      customState.color = value;
+      refresh(true);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    bindCustomName(root, function (value) {
+      customState.name = value;
+      refresh(false);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    const reset = root.querySelector("[data-constellation-reset]");
+    if (reset) {
+      reset.addEventListener("click", function () {
+        customState.stars = [];
+        playSound("close");
+        refresh(true);
+        markCustomWorkshopDirty(false, fmt("constellationNeed", { count: 3 }));
+      });
+    }
+    refresh(false);
+  }
+
+  function growPlantMarkup(waters, potColor, leafColor) {
+    const stemHeight = 12 + waters * 20;
+    let leaves = "";
+    for (let index = 0; index < waters; index += 1) {
+      const y = -18 - index * 19;
+      const sway = index % 2 === 0 ? 1 : -1;
+      leaves += '<path d="M0 ' + y + ' C' + (sway * 16) + ' ' + (y - 8) + ' ' + (sway * 30) + ' ' + (y + 2) + ' ' + (sway * 36) + ' ' + (y + 12) + ' C' + (sway * 20) + ' ' + (y + 17) + ' ' + (sway * 6) + ' ' + (y + 10) + ' 0 ' + y + 'Z" fill="' + leafColor + '" stroke="#26324B" stroke-width="3" stroke-linejoin="round"/>';
+    }
+    return '<svg class="grow-plant-svg" viewBox="0 0 180 160" aria-hidden="true">' +
+      '<ellipse cx="90" cy="155" rx="42" ry="9" fill="#26324B" opacity=".14"/>' +
+      '<g transform="translate(90 108)">' +
+        '<path d="M0 0V-' + stemHeight + '" fill="none" stroke="#3B7B4E" stroke-width="5" stroke-linecap="round"/>' +
+        leaves +
+        (waters === 0 ? '<path d="M0 -4 C-8 -10 -10 -18 -4 -22 C3 -19 4 -12 0 -4Z" fill="' + leafColor + '" stroke="#26324B" stroke-width="2.5"/>' : "") +
+        '<path d="M-36 0H36L27 46H-27Z" fill="' + potColor + '" stroke="#26324B" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M-41 -5H41V5H-41Z" fill="' + potColor + '" stroke="#26324B" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M-27 9H27" fill="none" stroke="#FFF7E7" stroke-width="3" stroke-linecap="round" opacity=".65"/>' +
+      "</g></svg>";
+  }
+
+  function renderGrowWorkshop(page, pageIndex) {
+    const saved = studioSaved && studioSaved.type === "grow" ? studioSaved : null;
+    const pot = normalizeWorkshopColor(saved && saved.pot, PATCH_COLORS, PATCH_COLORS[1].value);
+    const leaf = normalizeWorkshopColor(saved && saved.leaf, LEAF_COLORS, LEAF_COLORS[0].value);
+    const name = cleanPatchName(saved && saved.name, patchDefaultTitle(pageIndex));
+    const root = els.customMaker;
+    customState = { pot: pot, leaf: leaf, name: name, waters: saved ? 3 : 0 };
+    workshopReady = customState.waters === 3;
+    workshopInstruction = workshopReady ? tr("workshopReadyState") : fmt("growNeedWaters", { count: 3 });
+    studioDirty = false;
+
+    root.innerHTML =
+      '<div class="custom-workshop grow-workshop">' +
+        '<div class="custom-preview-wrap">' +
+          '<div class="grow-preview" data-save-preview></div>' +
+          '<p class="maker-preview-name" data-grow-name></p>' +
+        "</div>" +
+        '<div class="maker-controls">' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("growPotColor")) + '</span><div class="maker-color-options" data-colors="grow-pot"></div></div>' +
+          '<div class="maker-field"><span class="maker-label">' + escapeHtml(tr("growLeafColor")) + '</span><div class="maker-color-options" data-colors="grow-leaf"></div></div>' +
+          customNameFieldMarkup(name) +
+          '<div class="grow-actions">' +
+            '<button class="grow-water" type="button" data-grow-water><svg class="icon" aria-hidden="true"><use href="#icon-drop"></use></svg><span>' + escapeHtml(tr("growWater")) + "</span></button>" +
+            '<span class="grow-count" data-grow-count></span>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+
+    function refresh(animate) {
+      const preview = root.querySelector(".grow-preview");
+      preview.innerHTML = growPlantMarkup(customState.waters, customState.pot, customState.leaf);
+      const nameNode = root.querySelector("[data-grow-name]");
+      if (nameNode) nameNode.textContent = cleanPatchName(customState.name, patchDefaultTitle(currentPage));
+      const count = root.querySelector("[data-grow-count]");
+      if (count) count.textContent = customState.waters + " / 3";
+      const water = root.querySelector("[data-grow-water]");
+      if (water) water.disabled = customState.waters >= 3;
+      workshopReady = customState.waters >= 3;
+      workshopInstruction = workshopReady
+        ? tr("workshopReadyState")
+        : fmt("growNeedWaters", { count: 3 - customState.waters });
+      if (animate) {
+        preview.classList.remove("is-refreshing");
+        void preview.offsetWidth;
+        preview.classList.add("is-refreshing");
+      }
+    }
+    refreshCustomWorkshop = refresh;
+
+    const water = root.querySelector("[data-grow-water]");
+    if (water) {
+      water.addEventListener("click", function () {
+        if (customState.waters >= 3) return;
+        customState.waters += 1;
+        playSound("pop");
+        refresh(true);
+        markCustomWorkshopDirty(workshopReady, workshopInstruction);
+      });
+    }
+    bindCustomColors(root, '[data-colors="grow-pot"]', PATCH_COLORS, pot, function (value) {
+      customState.pot = value;
+      refresh(true);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    bindCustomColors(root, '[data-colors="grow-leaf"]', LEAF_COLORS, leaf, function (value) {
+      customState.leaf = value;
+      refresh(true);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    bindCustomName(root, function (value) {
+      customState.name = value;
+      refresh(false);
+      markCustomWorkshopDirty(workshopReady, workshopInstruction);
+    });
+    refresh(false);
+  }
+
+  function renderCustomWorkshop(page, pageIndex) {
+    if (!currentWorkshop) return;
+    if (currentWorkshop.type === "paint") renderPaintWorkshop(page, pageIndex);
+    else if (currentWorkshop.type === "pack") renderPackWorkshop(page, pageIndex);
+    else if (currentWorkshop.type === "sequence") renderSequenceWorkshop(page, pageIndex);
+    else if (currentWorkshop.type === "constellation") renderConstellationWorkshop(page, pageIndex);
+    else if (currentWorkshop.type === "grow") renderGrowWorkshop(page, pageIndex);
+    else {
+      els.patchMaker.hidden = false;
+      els.customMaker.hidden = true;
+    }
+    updateStudioGate();
   }
 
   function clearHint() {
@@ -1296,6 +2015,9 @@
       tone(660, 760, 0.1, "triangle", 0.03);
       tone(880, 980, 0.12, "triangle", 0.028, 0.08);
       tone(1108, 1200, 0.14, "sine", 0.024, 0.16);
+    } else if (name === "wrong") {
+      tone(240, 150, 0.16, "square", 0.025);
+      tone(170, 110, 0.18, "triangle", 0.022, 0.07);
     } else if (name === "finish") {
       tone(523, 523, 0.14, "triangle", 0.03);
       tone(659, 659, 0.14, "triangle", 0.03, 0.11);
