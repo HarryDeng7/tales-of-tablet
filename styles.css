@@ -2262,6 +2262,68 @@ a:focus-visible {
   box-shadow: 2px 3px 0 rgba(38, 50, 75, 0.1);
 }
 
+.activity-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.maker-manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.activity-manage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 2px solid rgba(38, 50, 75, 0.28);
+  border-radius: 999px;
+  background: #fffdf4;
+  color: var(--ink);
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.activity-manage:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+}
+
+.activity-manage:active {
+  transform: translateY(1px);
+}
+
+.activity-manage.is-delete {
+  border-color: rgba(178, 67, 47, 0.36);
+  background: #fff3ee;
+  color: #a93f2c;
+}
+
+.activity-manage.is-armed {
+  border-color: var(--ink);
+  background: #ff6b57;
+  color: #fff7e7;
+}
+
+.activity-manage .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+
+.maker-layout.is-locked,
+.maker-custom.is-locked {
+  pointer-events: none;
+  opacity: 0.84;
+}
+
 .maker-custom {
   margin-top: 10px;
 }
@@ -5176,6 +5238,15 @@ html[lang="zh-CN"] .footer-note {
 
   .activity-footer {
     align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .activity-actions {
+    flex-wrap: wrap;
+  }
+
+  .activity-state {
+    flex-basis: 100%;
   }
 
   .maker-layout {

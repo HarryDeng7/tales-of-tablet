@@ -43,14 +43,12 @@
         7: { x: 70, y: 100, w: 188, h: 120 }
       },
       1: {
-        2: { x: 762, y: 236, size: 58, rot: 10 },
-        4: { x: 700, y: 96, size: 58, rot: -8 }
+        5: { x: 752, y: 138, size: 56, rot: -8 }
       },
       2: {
         4: { x: 786, y: 92, w: 94, h: 62, rot: 3 }
       },
       3: {
-        4: { x: 150, y: 178, size: 64, rot: 14 },
         7: { x: 620, y: 470, size: 58, rot: -10 }
       },
       4: {
@@ -176,6 +174,9 @@
     makerPatternOptions: document.getElementById("makerPatternOptions"),
     makerNameInput: document.getElementById("makerNameInput"),
     makerSaveBtn: document.getElementById("makerSaveBtn"),
+    makerManage: document.getElementById("makerManage"),
+    makerEditBtn: document.getElementById("makerEditBtn"),
+    makerDeleteBtn: document.getElementById("makerDeleteBtn"),
     makerState: document.getElementById("makerState"),
     endStamp: document.getElementById("endStamp"),
     prevBtn: document.getElementById("prevBtn"),
@@ -208,6 +209,9 @@
   let studioDraft = null;
   let studioSaved = null;
   let studioDirty = false;
+  let studioEditing = false;
+  let deleteArmed = false;
+  let deleteTimer = 0;
   let currentWorkshop = null;
   let workshopReady = false;
   let workshopInstruction = "";
@@ -1119,6 +1123,8 @@
     currentWorkshop = workshopSpecFor(currentBook.id, pageIndex);
     studioSaved = savedProject && savedProject.type === currentWorkshop.type ? savedProject : null;
     studioDirty = false;
+    studioEditing = false;
+    resetDeleteArm();
     refreshCustomWorkshop = null;
     customState = null;
     workshopReady = true;
@@ -1169,20 +1175,45 @@
     }
   }
 
+  function resetDeleteArm() {
+    deleteArmed = false;
+    window.clearTimeout(deleteTimer);
+    if (els.makerDeleteBtn) {
+      els.makerDeleteBtn.classList.remove("is-armed");
+      const label = els.makerDeleteBtn.querySelector("span");
+      if (label) label.textContent = tr("studioDelete");
+    }
+  }
+
   function updateStudioGate() {
     if (!currentBook) return;
     const complete = pageProjectComplete(currentPage);
+    const editing = complete && studioEditing;
     if (els.makerSavedTag) els.makerSavedTag.hidden = !complete;
     if (els.makerSaveBtn) {
       const label = els.makerSaveBtn.querySelector("span");
-      if (label) label.textContent = complete ? tr("studioUpdate") : tr("studioKeep");
-      els.makerSaveBtn.classList.toggle("is-update", complete);
+      if (label) label.textContent = editing ? tr("studioSaveChanges") : tr("studioKeep");
+      els.makerSaveBtn.classList.toggle("is-update", editing);
+      els.makerSaveBtn.hidden = complete && !studioEditing;
       els.makerSaveBtn.disabled = !workshopReady;
     }
+    if (els.makerManage) {
+      els.makerManage.hidden = !complete;
+      if (els.makerEditBtn) els.makerEditBtn.hidden = studioEditing;
+    }
+    const locked = complete && !studioEditing;
+    [els.patchMaker, els.customMaker].forEach(function (maker) {
+      if (!maker) return;
+      maker.classList.toggle("is-locked", locked);
+      maker.inert = locked;
+    });
     if (els.makerState) {
       els.makerState.textContent = !complete
         ? (workshopInstruction || tr("studioNewState"))
-        : (studioDirty ? tr("studioDirtyState") : tr("studioSavedState"));
+        : (studioEditing
+          ? (!workshopReady ? (workshopInstruction || tr("studioEditState"))
+            : (studioDirty ? tr("studioDirtyState") : tr("studioEditState")))
+          : tr("studioSavedState"));
     }
     els.pageActivity.classList.toggle("is-complete", complete);
     if (els.nextBtn) {
@@ -1191,6 +1222,51 @@
     }
     els.pageDots.querySelectorAll(".page-dot").forEach(function (dot, index) {
       dot.classList.toggle("is-complete", pageProjectComplete(index));
+    });
+  }
+
+  function beginStudioEdit() {
+    if (!currentBook || !studioSaved) return;
+    studioEditing = true;
+    studioDirty = false;
+    resetDeleteArm();
+    if (currentWorkshop && currentWorkshop.type === "sequence") {
+      renderCustomWorkshop(currentBook.pages[currentPage], currentPage);
+    }
+    updateStudioGate();
+    playSound("pop");
+    announce(tr("studioEditAnnounce"));
+    window.requestAnimationFrame(function () {
+      const maker = els.customMaker.hidden ? els.patchMaker : els.customMaker;
+      const first = maker && maker.querySelector("button:not([disabled]), input");
+      if (first) first.focus({ preventScroll: true });
+    });
+  }
+
+  function deleteStudioCreation() {
+    if (!currentBook || !studioSaved) return;
+    if (!deleteArmed) {
+      deleteArmed = true;
+      els.makerDeleteBtn.classList.add("is-armed");
+      const label = els.makerDeleteBtn.querySelector("span");
+      if (label) label.textContent = tr("studioDeleteConfirm");
+      window.clearTimeout(deleteTimer);
+      deleteTimer = window.setTimeout(resetDeleteArm, 4000);
+      playSound("pop");
+      announce(tr("studioDeleteArmed"));
+      return;
+    }
+    if (projects[currentBook.id]) delete projects[currentBook.id][String(currentPage)];
+    saveProjects();
+    studioSaved = null;
+    studioEditing = false;
+    studioDirty = false;
+    resetDeleteArm();
+    renderStudio(currentBook.pages[currentPage], currentPage);
+    playSound("close");
+    announce(tr("studioDeletedAnnounce"));
+    window.requestAnimationFrame(function () {
+      if (els.makerSaveBtn) els.makerSaveBtn.focus({ preventScroll: true });
     });
   }
 
@@ -1213,6 +1289,8 @@
     studioSaved = project;
     studioDraft = Object.assign({}, project);
     studioDirty = false;
+    studioEditing = false;
+    resetDeleteArm();
     workshopReady = true;
     if (els.makerNameInput) els.makerNameInput.value = project.name;
     updateMakerPreview(false);
@@ -1265,6 +1343,8 @@
     savePageProject(currentPage, project);
     studioSaved = project;
     studioDirty = false;
+    studioEditing = false;
+    resetDeleteArm();
     workshopReady = true;
     updateStudioGate();
     const preview = els.customMaker.querySelector("[data-save-preview]");
@@ -1536,7 +1616,7 @@
     const saved = studioSaved && studioSaved.type === "sequence" && studioSaved.completed ? studioSaved : null;
     const color = normalizeWorkshopColor(saved && saved.color, PATCH_COLORS, currentWorkshop.color || PATCH_COLORS[1].value);
     const root = els.customMaker;
-    customState = { progress: saved ? 3 : 0, color: color };
+    customState = { progress: saved && !studioEditing ? 3 : 0, color: color };
     workshopReady = customState.progress === 3;
     workshopInstruction = workshopReady ? tr("workshopReadyState") : tr("sequenceStart");
     studioDirty = false;
@@ -2512,6 +2592,8 @@
       }
     });
     els.makerSaveBtn.addEventListener("click", keepStudio);
+    if (els.makerEditBtn) els.makerEditBtn.addEventListener("click", beginStudioEdit);
+    if (els.makerDeleteBtn) els.makerDeleteBtn.addEventListener("click", deleteStudioCreation);
     els.tinyBackdrop.addEventListener("click", function () {
       closeTiny();
     });

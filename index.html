@@ -63,6 +63,9 @@
       <path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
     </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+      <path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7M10 10.5v6M14 10.5v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
     <symbol id="icon-search" viewBox="0 0 24 24">
       <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
       <path d="m15.4 15.4 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
@@ -363,8 +366,8 @@
                 </div>
 
                 <div class="activity-pane" id="makePane" role="tabpanel" aria-labelledby="makeTab">
-                  <h2 class="activity-title" id="makeTitle">Make something for this page.</h2>
-                  <p class="activity-prompt" id="makePrompt">Choose a workshop for the page.</p>
+                  <h2 class="activity-title" id="makeTitle">Make something.</h2>
+                  <p class="activity-prompt" id="makePrompt">Finish it, then save.</p>
                   <div class="maker-layout" id="patchMaker">
                     <div class="maker-preview-wrap">
                       <div class="maker-patch" id="makerPatch">
@@ -396,10 +399,22 @@
                   </div>
                   <div class="maker-custom" id="customMaker" hidden></div>
                   <div class="activity-footer">
-                    <button class="activity-save" id="makerSaveBtn" type="button">
-                      <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
-                      <span data-i18n="studioKeep">Save creation</span>
-                    </button>
+                    <div class="activity-actions">
+                      <button class="activity-save" id="makerSaveBtn" type="button">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+                        <span data-i18n="studioKeep">Save</span>
+                      </button>
+                      <div class="maker-manage" id="makerManage" hidden>
+                        <button class="activity-manage" id="makerEditBtn" type="button">
+                          <svg class="icon" aria-hidden="true"><use href="#icon-pencil"></use></svg>
+                          <span data-i18n="studioModify">Modify</span>
+                        </button>
+                        <button class="activity-manage is-delete" id="makerDeleteBtn" type="button">
+                          <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+                          <span data-i18n="studioDelete">Delete</span>
+                        </button>
+                      </div>
+                    </div>
                     <p class="activity-state" id="makerState" aria-live="polite"></p>
                   </div>
                 </div>
