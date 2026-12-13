@@ -261,7 +261,7 @@
       <circle cx="804" cy="108" r="39" fill="#5A4678"/>
       <path d="M0 524 C146 483 289 515 427 501 C593 484 725 513 900 481 V700 H0Z" fill="#423F5D"/>
       <path d="M0 590 C160 556 297 590 461 580 C632 569 760 593 900 568 V700 H0Z" fill="#315247"/>
-      <g transform="translate(52 348)" stroke="${INK}" stroke-width="5" stroke-linejoin="round">
+      <g transform="translate(22 348)" stroke="${INK}" stroke-width="5" stroke-linejoin="round">
         <path d="M18 178 L-5 278 M151 178 L176 278" fill="none" stroke="#6B3F2B" stroke-width="7"/>
         <rect x="0" y="0" width="168" height="188" rx="10" fill="#2B344A"/>
         <rect x="12" y="12" width="144" height="164" rx="6" fill="#37485C"/>
