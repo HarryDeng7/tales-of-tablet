@@ -5281,6 +5281,41 @@ html[lang="zh-CN"] .footer-note {
   }
 }
 
+/* Saved creations that reappear in later illustrations */
+.keepsake-layer {
+  pointer-events: none;
+}
+
+.keepsake-layer .keepsake-glow {
+  animation: keepsakeGlow 3.8s ease-in-out infinite;
+}
+
+.keepsake-layer .keepsake-bob {
+  animation: keepsakeBob 4.8s ease-in-out infinite;
+}
+
+@keyframes keepsakeGlow {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+
+  50% {
+    opacity: 0.34;
+  }
+}
+
+@keyframes keepsakeBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -11,7 +11,7 @@
       { type: "constellation", color: "#FFC83D" },
       { type: "paint", shape: "rocket" },
       { type: "sequence", order: [0, 1, 2], color: "#FF8A3D" },
-      { type: "constellation", color: "#BFEAF7" },
+      { type: "paint", shape: "sock" },
       { type: "pack" },
       { type: "patch" },
       { type: "grow" },
@@ -31,6 +31,69 @@
       { type: "sequence", order: [0, 2, 1], color: "#FFC83D" },
       { type: "patch" }
     ]
+  };
+  // Where each saved creation reappears later in its book, keyed by source page.
+  // Constellation spots use x/y/w/h inside the 900x700 scene; other kinds use x/y/size.
+  const KEEPSAKE_LAYOUTS = {
+    johnny: {
+      0: {
+        2: { x: 108, y: 142, w: 172, h: 112 },
+        3: { x: 82, y: 86, w: 178, h: 114 },
+        4: { x: 218, y: 146, w: 120, h: 84 },
+        7: { x: 70, y: 100, w: 188, h: 120 }
+      },
+      1: {
+        2: { x: 762, y: 236, size: 58, rot: 10 },
+        4: { x: 700, y: 96, size: 58, rot: -8 }
+      },
+      2: {
+        4: { x: 786, y: 92, w: 94, h: 62, rot: 3 }
+      },
+      3: {
+        4: { x: 150, y: 178, size: 64, rot: 14 },
+        7: { x: 620, y: 470, size: 58, rot: -10 }
+      },
+      4: {
+        5: { x: 165, y: 610, size: 30, rot: -6 }
+      },
+      5: {
+        6: { x: 470, y: 318, size: 42, rot: -8 }
+      },
+      6: {
+        7: { x: 272, y: 692, size: 52 }
+      }
+    },
+    luna: {
+      0: {
+        1: { x: 90, y: 148, w: 100, h: 78 },
+        3: { x: 252, y: 78, w: 180, h: 118 },
+        4: { x: 210, y: 372, w: 108, h: 78 }
+      },
+      1: {
+        2: { x: 700, y: 322, w: 96, h: 64, rot: -3 }
+      },
+      2: {
+        3: { x: 238, y: 252, size: 92, rot: 12 }
+      },
+      3: {
+        4: { x: 68, y: 470, w: 92, h: 62, rot: 3 }
+      }
+    },
+    dragon: {
+      0: {
+        1: { x: 430, y: 664, size: 30, rot: -4 },
+        2: { x: 650, y: 664, size: 30, rot: 3 }
+      },
+      1: {
+        3: { x: 300, y: 340, size: 42, rot: -10 }
+      },
+      2: {
+        4: { x: 618, y: 620, size: 56, rot: 8 }
+      },
+      3: {
+        4: { x: 322, y: 478, w: 92, h: 62, rot: -4 }
+      }
+    }
   };
   const PACK_ITEMS = [
     { id: "sandwich", key: "itemSandwich", doodle: "snack", color: "#FFC83D" },
@@ -594,6 +657,192 @@
       "</button>";
   }
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function doodleInner(name, accent) {
+    return window.StoryArt.doodle(name, accent)
+      .replace(/^<svg[^>]*>/, "")
+      .replace(/<\/svg>$/, "");
+  }
+
+  function constellationKeepsake(project, spot) {
+    const stars = (Array.isArray(project.stars) ? project.stars : []).filter(function (index, position, list) {
+      return Number.isInteger(index) && index >= 0 && index < CONSTELLATION_STARS.length && list.indexOf(index) === position;
+    }).slice(0, 8);
+    if (stars.length < 3) return "";
+    const color = project.color || "#FFC83D";
+    const points = stars.map(function (index) {
+      const star = CONSTELLATION_STARS[index];
+      return {
+        x: spot.x + (star.x / 100) * spot.w,
+        y: spot.y + (star.y / 100) * spot.h
+      };
+    });
+    const lines = points.slice(1).map(function (point, index) {
+      const prev = points[index];
+      return '<line x1="' + prev.x + '" y1="' + prev.y + '" x2="' + point.x + '" y2="' + point.y + '"/>';
+    }).join("");
+    const dots = points.map(function (point, index) {
+      return '<g>' +
+        '<circle cx="' + point.x + '" cy="' + point.y + '" r="' + (index === 0 ? 7 : 5.5) + '" fill="' + color + '" opacity=".24"/>' +
+        '<circle cx="' + point.x + '" cy="' + point.y + '" r="2.4" fill="#FFFDF4" stroke="' + color + '" stroke-width="1.6"/>' +
+      "</g>";
+    }).join("");
+    return '<g class="keepsake keepsake-constellation">' +
+      '<g class="keepsake-glow" stroke="' + color + '" stroke-width="7" stroke-linecap="round" opacity=".26">' + lines + "</g>" +
+      '<g stroke="' + color + '" stroke-width="2" stroke-linecap="round" opacity=".88">' + lines + "</g>" +
+      dots +
+      window.StoryArt.sparkle(points[0].x + 11, points[0].y - 11, 3.2, "#FFFDF4", 15, 0.9) +
+    "</g>";
+  }
+
+  function paintKeepsake(project, spot) {
+    const size = spot.size || 64;
+    const shape = project.shape || "rocket";
+    const main = project.main || "#FF6B57";
+    const accent = project.accent || "#25BFA6";
+    return '<g class="keepsake keepsake-paint" transform="translate(' + spot.x + " " + spot.y + ") rotate(" + (spot.rot || 0) + ')">' +
+      '<circle r="' + (size * 0.62).toFixed(1) + '" fill="' + main + '" opacity=".14"/>' +
+      '<g class="keepsake-bob">' +
+        '<svg x="' + (-size * 0.56).toFixed(1) + '" y="' + (-size * 0.5).toFixed(1) + '" width="' + (size * 1.12).toFixed(1) + '" height="' + size + '" viewBox="0 0 180 160" aria-hidden="true">' +
+          paintShapeInner(shape, main, accent) +
+        "</svg>" +
+      "</g>" +
+    "</g>";
+  }
+
+  function packKeepsake(project, spot) {
+    const items = (Array.isArray(project.items) ? project.items : []).map(packItem).filter(Boolean).slice(0, 3);
+    if (!items.length) return "";
+    const size = spot.size || 30;
+    const gap = size + 8;
+    const start = -((items.length - 1) * gap) / 2;
+    const contents = items.map(function (item, index) {
+      const offset = start + index * gap;
+      return '<g transform="translate(' + offset + ' 0)">' +
+        '<circle r="' + (size * 0.58).toFixed(1) + '" fill="#FFF7E7" stroke="#26324B" stroke-width="3"/>' +
+        '<svg x="' + (-size * 0.42).toFixed(1) + '" y="' + (-size * 0.42).toFixed(1) + '" width="' + (size * 0.84).toFixed(1) + '" height="' + (size * 0.84).toFixed(1) + '" viewBox="0 0 64 64" aria-hidden="true">' +
+          doodleInner(item.doodle, item.color) +
+        "</svg>" +
+      "</g>";
+    }).join("");
+    return '<g class="keepsake keepsake-pack" transform="translate(' + spot.x + " " + spot.y + ") rotate(" + (spot.rot || 0) + ')">' +
+      '<ellipse cx="0" cy="' + (size * 0.66).toFixed(1) + '" rx="' + (size * 1.55).toFixed(1) + '" ry="' + (size * 0.2).toFixed(1) + '" fill="#26324B" opacity=".12"/>' +
+      contents +
+    "</g>";
+  }
+
+  function patchKeepsake(project, sourcePage, spot, uid) {
+    const radius = 24;
+    const scale = (spot.size || 46) / (radius * 2 + 4);
+    const color = project.color || "#FF6B57";
+    const clipId = "keep-clip-" + uid;
+    let patternArt = "";
+    if (project.pattern === "stripes") {
+      patternArt = '<g stroke="#FFF7E7" stroke-width="5" stroke-linecap="round" opacity=".35">' +
+        '<path d="M-24-10 L10 24 M-14-24 L20 10 M-24 4 L-4 24 M4-24 L24-4"/>' +
+      "</g>";
+    } else if (project.pattern === "dots") {
+      patternArt = '<g fill="#FFF7E7" opacity=".42">' +
+        '<circle cx="-12" cy="-12" r="3.2"/><circle cx="11" cy="-14" r="3.2"/><circle cx="0" cy="1" r="3.2"/>' +
+        '<circle cx="-14" cy="12" r="3.2"/><circle cx="12" cy="10" r="3.2"/>' +
+      "</g>";
+    } else if (project.pattern === "waves") {
+      patternArt = '<g fill="none" stroke="#FFF7E7" stroke-width="3" opacity=".42">' +
+        '<path d="M-26-9 Q-19-15 -12-9 T2-9 T16-9 T30-9"/>' +
+        '<path d="M-26 3 Q-19-3 -12 3 T2 3 T16 3 T30 3"/>' +
+        '<path d="M-26 15 Q-19 9 -12 15 T2 15 T16 15 T30 15"/>' +
+      "</g>";
+    } else {
+      patternArt = '<g fill="#FFF7E7" opacity=".5">' +
+        '<path d="M-12-13 l2.1 5 5.4.5-4.1 3.6 1.2 5.3L-12-1.2 -18.6 1.4l1.2-5.3-4.1-3.6 5.4-.5Z"/>' +
+        '<path d="M11 2 l1.7 4.1 4.4.4-3.3 2.9 1 4.3-3.8-2.1-3.8 2.1 1-4.3L4.9 6.5l4.4-.4Z"/>' +
+      "</g>";
+    }
+    const spots = sourcePage && sourcePage.hotspots ? sourcePage.hotspots : [];
+    const iconIndex = Math.max(0, Math.min(spots.length - 1, Number(project.icon) || 0));
+    const iconSpot = spots[iconIndex] || { doodle: "star" };
+    return '<g class="keepsake keepsake-patch" transform="translate(' + spot.x + " " + spot.y + ") rotate(" + (spot.rot || -8) + ") scale(" + scale.toFixed(3) + ')">' +
+      '<defs><clipPath id="' + clipId + '"><circle r="' + (radius - 1) + '"/></clipPath></defs>' +
+      '<circle r="' + (radius + 2) + '" fill="#FFF7E7" stroke="#26324B" stroke-width="3" opacity=".92"/>' +
+      '<circle r="' + radius + '" fill="' + color + '" stroke="#26324B" stroke-width="4"/>' +
+      '<g clip-path="url(#' + clipId + ')">' + patternArt + "</g>" +
+      '<circle r="' + (radius - 6) + '" fill="none" stroke="#FFF7E7" stroke-width="1.6" opacity=".5"/>' +
+      '<svg x="-17" y="-17" width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">' +
+        doodleInner(iconSpot.doodle, "#FFF7E7") +
+      "</svg>" +
+    "</g>";
+  }
+
+  function sequenceKeepsake(project, spot) {
+    const w = spot.w || 96;
+    const h = spot.h || 64;
+    const color = project.color || "#FF8A3D";
+    const x0 = -w / 2;
+    const y0 = -h / 2;
+    const dotRadius = Math.min(12, h * 0.2);
+    const dots = [0, 1, 2].map(function (index) {
+      const cx = x0 + w * (0.24 + index * 0.26);
+      const cy = y0 + h * 0.58;
+      return '<g>' +
+        '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + dotRadius + '" fill="' + color + '" stroke="#26324B" stroke-width="2.5"/>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (cy + dotRadius * 0.36).toFixed(1) + '" text-anchor="middle" font-family="Trebuchet MS, Verdana, sans-serif" font-size="' + (dotRadius * 1.05).toFixed(1) + '" font-weight="800" fill="#FFFDF4">' + (index + 1) + "</text>" +
+      "</g>";
+    }).join("");
+    return '<g class="keepsake keepsake-sequence" transform="translate(' + spot.x + " " + spot.y + ") rotate(" + (spot.rot || 0) + ')">' +
+      '<rect x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + h + '" rx="9" fill="#FFF7E7" stroke="#26324B" stroke-width="3.5"/>' +
+      '<rect x="' + (x0 + 6) + '" y="' + (y0 + 6) + '" width="' + (w - 12) + '" height="' + (h * 0.24).toFixed(1) + '" rx="4" fill="' + color + '" opacity=".22"/>' +
+      '<path d="M' + (x0 + 12) + ' ' + (y0 + h * 0.18).toFixed(1) + ' H' + (x0 + w * 0.52).toFixed(1) + '" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>' +
+      dots +
+      window.StoryArt.sparkle(x0 + w - 15, y0 + 15, 5, color, 10, 0.9) +
+    "</g>";
+  }
+
+  function growKeepsake(project, spot) {
+    const width = spot.size || 90;
+    const height = width * (160 / 180);
+    const pot = project.pot || "#FF8A3D";
+    const leaf = project.leaf || "#7BC88B";
+    const plant = growPlantMarkup(3, pot, leaf).replace(
+      '<svg class="grow-plant-svg" viewBox="0 0 180 160" aria-hidden="true">',
+      '<svg x="' + (-width / 2).toFixed(1) + '" y="' + (-height).toFixed(1) + '" width="' + width + '" height="' + height.toFixed(1) + '" viewBox="0 0 180 160" aria-hidden="true">'
+    );
+    return '<g class="keepsake keepsake-grow" transform="translate(' + spot.x + " " + spot.y + ')">' + plant + "</g>";
+  }
+
+  function renderKeepsakes(pageIndex) {
+    if (!currentBook) return;
+    const svg = els.pageArt.querySelector("svg");
+    const layout = KEEPSAKE_LAYOUTS[currentBook.id];
+    if (!svg || !layout) return;
+    const groups = [];
+    Object.keys(layout).forEach(function (fromKey) {
+      const from = Number(fromKey);
+      if (from >= pageIndex) return;
+      const project = pageProject(currentBook.id, from);
+      if (!project) return;
+      const spec = workshopSpecFor(currentBook.id, from);
+      if (project.type !== spec.type) return;
+      const spot = layout[fromKey][String(pageIndex)];
+      if (!spot) return;
+      const sourcePage = currentBook.pages[from];
+      let markup = "";
+      if (project.type === "constellation") markup = constellationKeepsake(project, spot);
+      else if (project.type === "paint") markup = paintKeepsake(project, spot);
+      else if (project.type === "pack") markup = packKeepsake(project, spot);
+      else if (project.type === "patch") markup = patchKeepsake(project, sourcePage, spot, currentBook.id + "-" + from + "-" + pageIndex);
+      else if (project.type === "sequence") markup = sequenceKeepsake(project, spot);
+      else if (project.type === "grow") markup = growKeepsake(project, spot);
+      if (markup) groups.push(markup);
+    });
+    if (!groups.length) return;
+    const layer = document.createElementNS(SVG_NS, "g");
+    layer.setAttribute("class", "keepsake-layer");
+    layer.setAttribute("aria-hidden", "true");
+    layer.innerHTML = groups.join("");
+    svg.appendChild(layer);
+  }
+
   function renderPage(index, direction) {
     if (!currentBook) return;
     const page = currentBook.pages[index];
@@ -607,6 +856,7 @@
     const pageTitle = pageField(currentBook, index, "title");
     els.pageArt.innerHTML = page.art;
     if (window.StoryCreator) window.StoryCreator.decorateSlots(els.pageArt);
+    renderKeepsakes(index);
     els.pageArt.classList.remove("scene-enter");
     void els.pageArt.offsetWidth;
     els.pageArt.classList.add("scene-enter");
@@ -1151,28 +1401,29 @@
     refresh(false);
   }
 
-  function paintShapeMarkup(shape, main, accent) {
+  function paintShapeInner(shape, main, accent) {
     if (shape === "kite") {
-      return '<svg class="paint-shape" viewBox="0 0 180 160" aria-hidden="true">' +
-        '<path d="M90 12L145 62 90 126 35 62Z" fill="' + main + '" stroke="#26324B" stroke-width="5" stroke-linejoin="round"/>' +
+      return '<path d="M90 12L145 62 90 126 35 62Z" fill="' + main + '" stroke="#26324B" stroke-width="5" stroke-linejoin="round"/>' +
         '<path d="M90 13v112M36 62h108" fill="none" stroke="' + accent + '" stroke-width="3.5"/>' +
         '<path d="M90 126c-14 10 9 14-4 25" fill="none" stroke="#26324B" stroke-width="3" stroke-linecap="round"/>' +
         '<path d="M82 133l9 4-9 6M79 143l9 4-9 6" fill="' + accent + '" stroke="#26324B" stroke-width="2.5" stroke-linejoin="round"/>' +
         '<path d="M145 62 165 98" fill="none" stroke="#26324B" stroke-width="2" stroke-linecap="round" opacity=".45"/>' +
-        window.StoryArt.fiveStar(62, 45, 8, "#FFF7E7", "#26324B", 2) +
-      "</svg>";
+        window.StoryArt.fiveStar(62, 45, 8, "#FFF7E7", "#26324B", 2);
     }
     if (shape === "sock") {
-      return '<svg class="paint-shape" viewBox="0 0 180 160" aria-hidden="true">' +
-        '<path d="M45 15h74v54c0 24 25 31 25 54 0 22-20 31-43 31-24 0-41-13-41-34V68" fill="' + main + '" stroke="#26324B" stroke-width="5" stroke-linejoin="round"/>' +
+      return '<path d="M45 15h74v54c0 24 25 31 25 54 0 22-20 31-43 31-24 0-41-13-41-34V68" fill="' + main + '" stroke="#26324B" stroke-width="5" stroke-linejoin="round"/>' +
         '<path d="M45 16h74v20H45Z" fill="' + accent + '" stroke="#26324B" stroke-width="3.5"/>' +
         '<path d="M51 54h60M55 74h56" fill="none" stroke="' + accent + '" stroke-width="7" stroke-linecap="round"/>' +
         '<path d="M70 139c10 4 22 2 31-5" fill="none" stroke="#26324B" stroke-width="3" stroke-linecap="round" opacity=".28"/>' +
-        '<g fill="none" stroke="#6FA6D8" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M29 31l-6 9M26 72l-7 8M32 112l-6 8"/></g>' +
-      "</svg>";
+        '<g fill="none" stroke="#6FA6D8" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M29 31l-6 9M26 72l-7 8M32 112l-6 8"/></g>';
     }
-    return '<svg class="paint-shape rocket-paint-shape" viewBox="0 0 180 160" aria-hidden="true">' +
-      window.StoryArt.rocket(90, 150, 0.5, { body: main, fin: accent, nose: "#FFE0A6", face: true, flame: false }) +
+    return window.StoryArt.rocket(90, 150, 0.5, { body: main, fin: accent, nose: "#FFE0A6", face: true, flame: false });
+  }
+
+  function paintShapeMarkup(shape, main, accent) {
+    const shapeClass = shape === "rocket" ? "paint-shape rocket-paint-shape" : "paint-shape";
+    return '<svg class="' + shapeClass + '" viewBox="0 0 180 160" aria-hidden="true">' +
+      paintShapeInner(shape, main, accent) +
     "</svg>";
   }
 
