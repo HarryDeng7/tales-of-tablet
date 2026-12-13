@@ -347,17 +347,6 @@
       <g transform="translate(609 644)">
         ${A.sockDragon(0, 0, 0.96)}
       </g>
-      <g transform="translate(-90 0)">
-        <g stroke="${INK}" stroke-width="6" stroke-linejoin="round">
-          <path d="M569 381 C520 303 401 271 295 289 C205 304 146 347 130 391 C181 432 281 435 356 402 C425 372 509 386 559 414Z" fill="#FFF7E7"/>
-          <path d="M295 291 C276 327 272 368 282 401" fill="none" stroke="#FF6B57" stroke-width="12"/>
-          <path d="M371 300 C348 335 343 371 351 405" fill="none" stroke="#FF6B57" stroke-width="12"/>
-          <path d="M447 328 C426 352 422 379 429 401" fill="none" stroke="#FF6B57" stroke-width="12"/>
-          <path d="M513 369 C496 381 490 395 493 406" fill="none" stroke="#FF6B57" stroke-width="12"/>
-          <path d="M545 376 C563 376 578 388 581 405 C565 420 546 421 532 413" fill="#FFC83D"/>
-        </g>
-        <path d="M141 391 C167 380 191 378 214 384" fill="none" stroke="${INK}" stroke-width="4" opacity=".35"/>
-      </g>
       <g transform="translate(303 632)">
         ${A.mouseFriend(0, 0, 0.75)}
       </g>
@@ -563,8 +552,8 @@
           accent: "#4B7BFF"
         },
         {
-          x: 42,
-          y: 51,
+          x: 58,
+          y: 61,
           label: "Wing",
           title: "One stretchy wing",
           text: "The wing was made from a long striped sock. It could stretch wide enough for a mouse, a duck, and one important cake.",
