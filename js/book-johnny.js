@@ -61,7 +61,7 @@
   function floatingSock(x, y, scale, rotation) {
     const s = scale == null ? 1 : scale;
     const rot = rotation == null ? 0 : rotation;
-    return `<g transform="translate(${x} ${y}) scale(${s}) rotate(${rot})">
+    return `<g class="story-sock-art" transform="translate(${x} ${y}) scale(${s}) rotate(${rot})">
       <g stroke="${INK}" stroke-width="5" stroke-linejoin="round">
         <path d="M-18 -42 H22 V8 C22 18 31 20 31 31 C31 43 19 48 4 48 C-12 48 -18 40 -18 31Z" fill="#FFF7E7"/>
         <path d="M-18 -38 H22 V-23 H-18Z" fill="#FF6B57"/>
@@ -265,11 +265,7 @@
         <path d="M18 178 L-5 278 M151 178 L176 278" fill="none" stroke="#6B3F2B" stroke-width="7"/>
         <rect x="0" y="0" width="168" height="188" rx="10" fill="#2B344A"/>
         <rect x="12" y="12" width="144" height="164" rx="6" fill="#37485C"/>
-        <text x="84" y="91" text-anchor="middle" font-family="'Trebuchet MS', sans-serif" font-size="59" font-weight="900" fill="#FFF0B5" stroke="#26324B" stroke-width="2">3·2·1</text>
-        <path d="M42 125 H126" fill="none" stroke="#FF8A3D" stroke-width="7" stroke-linecap="round"/>
-        <circle cx="42" cy="150" r="8" fill="#FF6B57"/>
-        <circle cx="84" cy="150" r="8" fill="#FFC83D"/>
-        <circle cx="126" cy="150" r="8" fill="#25BFA6"/>
+        <text x="60" y="98" text-anchor="middle" font-family="'Trebuchet MS', sans-serif" font-size="44" font-weight="900" fill="#FFF4C2" stroke="#26324B" stroke-width="1.6" textLength="92" lengthAdjust="spacingAndGlyphs">3·2·1</text>
       </g>
       <g transform="translate(205 572)" stroke="${INK}" stroke-width="5" stroke-linejoin="round">
         <path d="M-57 0 H58 L44 86 H-43Z" fill="#9C5D39"/>

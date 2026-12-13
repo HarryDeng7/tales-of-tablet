@@ -30,7 +30,7 @@
       : `<g transform="translate(0 2)">
           <path d="M0 -36 L30 0 L0 36 L-30 0Z" fill="#FFF3CC" stroke="${INK}" stroke-width="3" stroke-dasharray="5 5"/>
         </g>`;
-    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+    return `<g class="story-kite-art" transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
       <path d="M0 -103 L86 0 L0 111 L-86 0Z" fill="#FF8FB1" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
       <path d="M0 -103 V111 M-86 0 H86" fill="none" stroke="#FFE0A6" stroke-width="5"/>
       <path d="M-64 -18 L64 -18 L48 18 L-48 18Z" fill="#FFF0B8" fill-opacity=".8" stroke="${INK}" stroke-width="3" opacity=".75"/>
@@ -266,7 +266,7 @@
         <circle cx="36" cy="89" r="6" fill="#FFC83D"/>
         <path d="M77 90 l7 12 14 3-10 10 2 14-13-6-13 6 2-14-10-10 14-3Z" fill="#FF8FB1"/>
       </g>
-      <g transform="translate(625 305) rotate(7)" stroke="${INK}" stroke-width="5" stroke-linejoin="round">
+      <g class="story-kite-art" transform="translate(625 305) rotate(7)" stroke="${INK}" stroke-width="5" stroke-linejoin="round">
         <path d="M0 -118 L99 0 L0 126 L-99 0Z" fill="#FF8FB1"/>
         <path d="M0 -118 V126 M-99 0 H99" fill="none" stroke="#FFE0A6" stroke-width="4.5"/>
         <path d="M-72 -20 L72 -20 L54 20 L-54 20Z" fill="#FFF0B8" fill-opacity=".9" stroke-width="3"/>
@@ -402,17 +402,19 @@
       <g clip-path="url(#l5WindowClip)">
         ${A.starField(56, 611, 900, 620, { colors: ["#FFF4C2", "#FFD85E", "#D8D3FF", "#FFFFFF"] })}
         ${moon(618, 347, 27)}
-        <g fill="none" stroke="#FFE6A0" stroke-width="3" stroke-dasharray="3 7" opacity=".8">
-          <path d="M330 297 L368 256 L402 288 L430 328 L470 346 L514 312 L557 267"/>
-          <path d="M402 288 L430 328 L368 256"/>
-        </g>
-        <g fill="#FFE6A0">
-          <circle cx="330" cy="297" r="5"/>
-          <circle cx="368" cy="256" r="5"/>
-          <circle cx="402" cy="288" r="5"/>
-          <circle cx="430" cy="328" r="5"/>
-          <circle cx="470" cy="346" r="5"/>
-          <circle cx="514" cy="312" r="5"/>
+        <g class="story-constellation">
+          <g fill="none" stroke="#FFE6A0" stroke-width="3" stroke-dasharray="3 7" opacity=".8">
+            <path d="M330 297 L368 256 L402 288 L430 328 L470 346 L514 312 L557 267"/>
+            <path d="M402 288 L430 328 L368 256"/>
+          </g>
+          <g fill="#FFE6A0">
+            <circle cx="330" cy="297" r="5"/>
+            <circle cx="368" cy="256" r="5"/>
+            <circle cx="402" cy="288" r="5"/>
+            <circle cx="430" cy="328" r="5"/>
+            <circle cx="470" cy="346" r="5"/>
+            <circle cx="514" cy="312" r="5"/>
+          </g>
         </g>
         <g transform="translate(557 267)">
           <circle r="57" fill="#FFE170" opacity=".2"/>

@@ -71,7 +71,7 @@
         2: { x: 700, y: 322, w: 96, h: 64, rot: -3 }
       },
       2: {
-        3: { x: 238, y: 252, size: 92, rot: 12 }
+        4: { x: 360, y: 430, size: 60, rot: 10 }
       },
       3: {
         4: { x: 68, y: 470, w: 92, h: 62, rot: 3 }
@@ -705,11 +705,12 @@
     const shape = project.shape || "rocket";
     const main = project.main || "#FF6B57";
     const accent = project.accent || "#25BFA6";
+    const inner = paintShapeInner(shape, main, accent).replace('class="story-rocket-art"', 'class="keepsake-rocket-art"');
     return '<g class="keepsake keepsake-paint" transform="translate(' + spot.x + " " + spot.y + ") rotate(" + (spot.rot || 0) + ')">' +
       '<circle r="' + (size * 0.62).toFixed(1) + '" fill="' + main + '" opacity=".14"/>' +
       '<g class="keepsake-bob">' +
         '<svg x="' + (-size * 0.56).toFixed(1) + '" y="' + (-size * 0.5).toFixed(1) + '" width="' + (size * 1.12).toFixed(1) + '" height="' + size + '" viewBox="0 0 180 160" aria-hidden="true">' +
-          paintShapeInner(shape, main, accent) +
+          inner +
         "</svg>" +
       "</g>" +
     "</g>";
@@ -820,6 +821,7 @@
     const layout = KEEPSAKE_LAYOUTS[currentBook.id];
     if (!svg || !layout) return;
     const groups = [];
+    const shownTypes = new Set();
     Object.keys(layout).forEach(function (fromKey) {
       const from = Number(fromKey);
       if (from >= pageIndex) return;
@@ -827,8 +829,16 @@
       if (!project) return;
       const spec = workshopSpecFor(currentBook.id, from);
       if (project.type !== spec.type) return;
+      if (shownTypes.has(project.type)) return;
       const spot = layout[fromKey][String(pageIndex)];
       if (!spot) return;
+      if (project.type === "constellation" && svg.querySelector(".story-constellation")) return;
+      if (project.type === "paint") {
+        const shape = project.shape || "rocket";
+        if (shape === "rocket" && svg.querySelector(".story-rocket-art")) return;
+        if (shape === "sock" && svg.querySelector(".story-sock-art")) return;
+        if (shape === "kite" && svg.querySelector(".story-kite-art")) return;
+      }
       const sourcePage = currentBook.pages[from];
       let markup = "";
       if (project.type === "constellation") markup = constellationKeepsake(project, spot);
@@ -837,7 +847,10 @@
       else if (project.type === "patch") markup = patchKeepsake(project, sourcePage, spot, currentBook.id + "-" + from + "-" + pageIndex);
       else if (project.type === "sequence") markup = sequenceKeepsake(project, spot);
       else if (project.type === "grow") markup = growKeepsake(project, spot);
-      if (markup) groups.push(markup);
+      if (markup) {
+        groups.push(markup);
+        shownTypes.add(project.type);
+      }
     });
     if (!groups.length) return;
     const layer = document.createElementNS(SVG_NS, "g");
